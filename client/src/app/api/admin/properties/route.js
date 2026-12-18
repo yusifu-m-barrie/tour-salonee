@@ -1,0 +1,85 @@
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { getAdminFromRequest, isSameOriginRequest } from "../../../../lib/admin-auth";
+import { connectToPostgres, isPostgresConfigured } from "../../../../lib/postgres";
+import { serializeProperty, validatePropertyInput } from "../../../../lib/property-data";
+
+export async function GET(request) {
+  if (!isPostgresConfigured()) {
+    return NextResponse.json({ error: "Admin database is not configured." }, { status: 503 });
+  }
+
+  try {
+    const admin = await getAdminFromRequest(request);
+    if (!admin) return NextResponse.json({ error: "Sign in to manage properties." }, { status: 401 });
+    const pool = await connectToPostgres();
+    const { rows } = await pool.query("SELECT * FROM properties ORDER BY updated_at DESC");
+    return NextResponse.json({ properties: rows.map(serializeProperty) });
+  } catch (error) {
+    console.error("Admin property list failed:", error.name);
+    return NextResponse.json({ error: "Could not load properties from the database." }, { status: 503 });
+  }
+}
+
+export async function POST(request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
+  }
+  if (!isPostgresConfigured()) {
+    return NextResponse.json({ error: "Admin database is not configured." }, { status: 503 });
+  }
+
+  try {
+    const admin = await getAdminFromRequest(request);
+    if (!admin) return NextResponse.json({ error: "Sign in to create properties." }, { status: 401 });
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "The property form contains invalid data." }, { status: 400 });
+    }
+
+    const { data, error } = validatePropertyInput(body);
+    if (error) return NextResponse.json({ error }, { status: 400 });
+
+    const pool = await connectToPostgres();
+    const { rows } = await pool.query(
+      `INSERT INTO properties (
+        id, slug, name, location, city, category, description, price, currency,
+        rating, reviews, images, amenities, max_guests, check_in_from,
+        check_out_by, cancellation_policy, featured, status
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
+        $13::jsonb, $14, $15, $16, $17, $18, $19
+      ) RETURNING *`,
+      [
+        randomUUID(),
+        data.slug,
+        data.name,
+        data.location,
+        data.city,
+        data.category,
+        data.description,
+        data.price,
+        data.currency,
+        data.rating,
+        data.reviews,
+        JSON.stringify(data.images),
+        JSON.stringify(data.amenities),
+        data.maxGuests,
+        data.checkInFrom,
+        data.checkOutBy,
+        data.cancellationPolicy,
+        data.featured,
+        data.status,
+      ],
+    );
+    return NextResponse.json({ property: serializeProperty(rows[0]) }, { status: 201 });
+  } catch (error) {
+    if (error?.code === "23505") {
+      return NextResponse.json({ error: "That property URL is already in use." }, { status: 409 });
+    }
+    console.error("Admin property creation failed:", error.name);
+    return NextResponse.json({ error: "Could not save this property." }, { status: 503 });
+  }
+}

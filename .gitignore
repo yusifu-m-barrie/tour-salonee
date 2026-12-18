@@ -1,0 +1,15 @@
+# dependencies
+node_modules
+
+# envs
+.env
+.env.*
+!.env.example
+
+# build
+client/build
+
+# misc
+.DS_Store
+
+.vercel

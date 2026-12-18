@@ -1,0 +1,96 @@
+import { NextResponse } from "next/server";
+import { getAdminFromRequest, isSameOriginRequest } from "../../../../../lib/admin-auth";
+import { connectToPostgres, isPostgresConfigured } from "../../../../../lib/postgres";
+import { serializeProperty, validatePropertyInput } from "../../../../../lib/property-data";
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function PATCH(request, { params }) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
+  }
+  if (!isPostgresConfigured()) {
+    return NextResponse.json({ error: "Admin database is not configured." }, { status: 503 });
+  }
+
+  try {
+    const admin = await getAdminFromRequest(request);
+    if (!admin) return NextResponse.json({ error: "Sign in to update properties." }, { status: 401 });
+    const { id } = await params;
+    if (!uuidPattern.test(id)) return NextResponse.json({ error: "Property was not found." }, { status: 404 });
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "The property form contains invalid data." }, { status: 400 });
+    }
+
+    const { data, error } = validatePropertyInput(body);
+    if (error) return NextResponse.json({ error }, { status: 400 });
+    const pool = await connectToPostgres();
+    const { rows } = await pool.query(
+      `UPDATE properties SET
+        slug = $2, name = $3, location = $4, city = $5, category = $6,
+        description = $7, price = $8, currency = $9, rating = $10, reviews = $11,
+        images = $12::jsonb, amenities = $13::jsonb, max_guests = $14,
+        check_in_from = $15, check_out_by = $16, cancellation_policy = $17,
+        featured = $18, status = $19, updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [
+        id,
+        data.slug,
+        data.name,
+        data.location,
+        data.city,
+        data.category,
+        data.description,
+        data.price,
+        data.currency,
+        data.rating,
+        data.reviews,
+        JSON.stringify(data.images),
+        JSON.stringify(data.amenities),
+        data.maxGuests,
+        data.checkInFrom,
+        data.checkOutBy,
+        data.cancellationPolicy,
+        data.featured,
+        data.status,
+      ],
+    );
+    if (!rows[0]) return NextResponse.json({ error: "Property was not found." }, { status: 404 });
+    return NextResponse.json({ property: serializeProperty(rows[0]) });
+  } catch (error) {
+    if (error?.code === "23505") {
+      return NextResponse.json({ error: "That property URL is already in use." }, { status: 409 });
+    }
+    console.error("Admin property update failed:", error.name);
+    return NextResponse.json({ error: "Could not update this property." }, { status: 503 });
+  }
+}
+
+export async function DELETE(request, { params }) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
+  }
+  if (!isPostgresConfigured()) {
+    return NextResponse.json({ error: "Admin database is not configured." }, { status: 503 });
+  }
+
+  try {
+    const admin = await getAdminFromRequest(request);
+    if (!admin) return NextResponse.json({ error: "Sign in to delete properties." }, { status: 401 });
+    const { id } = await params;
+    if (!uuidPattern.test(id)) return NextResponse.json({ error: "Property was not found." }, { status: 404 });
+
+    const pool = await connectToPostgres();
+    const { rowCount } = await pool.query("DELETE FROM properties WHERE id = $1", [id]);
+    if (!rowCount) return NextResponse.json({ error: "Property was not found." }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Admin property deletion failed:", error.name);
+    return NextResponse.json({ error: "Could not delete this property." }, { status: 503 });
+  }
+}
