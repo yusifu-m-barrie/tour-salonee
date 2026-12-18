@@ -104,6 +104,7 @@ const schemaSql = `
     ),
     amenities JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(amenities) = 'array'),
     max_guests INTEGER CHECK (max_guests BETWEEN 1 AND 100),
+    inventory_units INTEGER NOT NULL DEFAULT 1 CHECK (inventory_units BETWEEN 1 AND 100),
     check_in_from VARCHAR(20) NOT NULL DEFAULT '',
     check_out_by VARCHAR(20) NOT NULL DEFAULT '',
     cancellation_policy VARCHAR(500) NOT NULL DEFAULT '',
@@ -116,6 +117,10 @@ const schemaSql = `
   ALTER TABLE properties ADD CONSTRAINT properties_images_check CHECK (
     jsonb_typeof(images) = 'array' AND jsonb_array_length(images) BETWEEN 1 AND 50
   );
+  ALTER TABLE properties ADD COLUMN IF NOT EXISTS inventory_units INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_inventory_units_check;
+  ALTER TABLE properties ADD CONSTRAINT properties_inventory_units_check
+    CHECK (inventory_units BETWEEN 1 AND 100);
   CREATE INDEX IF NOT EXISTS properties_public_listing_idx
     ON properties (status, featured DESC, name ASC);
 
@@ -283,6 +288,54 @@ const schemaSql = `
   );
   CREATE INDEX IF NOT EXISTS notifications_user_idx
     ON notifications (user_id, read_at, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS travel_reservations (
+    id UUID PRIMARY KEY,
+    booking_code VARCHAR(24) NOT NULL UNIQUE,
+    tourist_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    reservation_type VARCHAR(24) NOT NULL
+      CHECK (reservation_type IN ('accommodation', 'destination_visit')),
+    property_id UUID REFERENCES properties(id) ON DELETE RESTRICT,
+    destination_id UUID REFERENCES destinations(id) ON DELETE RESTRICT,
+    check_in DATE,
+    check_out DATE,
+    visit_date DATE,
+    guests SMALLINT NOT NULL CHECK (guests BETWEEN 1 AND 100),
+    units SMALLINT NOT NULL DEFAULT 0 CHECK (units BETWEEN 0 AND 100),
+    nightly_rate NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (nightly_rate >= 0),
+    total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (total_amount >= 0),
+    currency VARCHAR(3) NOT NULL DEFAULT 'SLE'
+      CHECK (currency IN ('SLE', 'USD', 'EUR', 'GBP')),
+    status VARCHAR(16) NOT NULL DEFAULT 'confirmed'
+      CHECK (status IN ('confirmed', 'cancelled')),
+    payment_status VARCHAR(16) NOT NULL DEFAULT 'not_charged'
+      CHECK (payment_status = 'not_charged'),
+    is_test BOOLEAN NOT NULL DEFAULT TRUE CHECK (is_test),
+    special_requests VARCHAR(500) NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (
+      (
+        reservation_type = 'accommodation'
+        AND property_id IS NOT NULL AND destination_id IS NULL
+        AND check_in IS NOT NULL AND check_out > check_in AND visit_date IS NULL
+        AND units BETWEEN 1 AND 100
+      ) OR (
+        reservation_type = 'destination_visit'
+        AND property_id IS NULL AND destination_id IS NOT NULL
+        AND check_in IS NULL AND check_out IS NULL AND visit_date IS NOT NULL
+        AND units = 0
+      )
+    )
+  );
+  CREATE INDEX IF NOT EXISTS travel_reservations_tourist_idx
+    ON travel_reservations (tourist_id, created_at DESC);
+  CREATE INDEX IF NOT EXISTS travel_reservations_property_dates_idx
+    ON travel_reservations (property_id, check_in, check_out)
+    WHERE status = 'confirmed';
+  CREATE INDEX IF NOT EXISTS travel_reservations_destination_date_idx
+    ON travel_reservations (destination_id, visit_date)
+    WHERE status = 'confirmed';
 
   DO $$
   BEGIN

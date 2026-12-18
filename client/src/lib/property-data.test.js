@@ -11,12 +11,20 @@ const validProperty = {
   description: "A welcoming coastal stay with access to the beach and local attractions.",
   price: 250,
   currency: "SLE",
+  inventoryUnits: 3,
   images: [{ url: "https://example.com/stay.jpg" }],
   status: "draft",
 };
 
 test("accepts a property with a valid photo", () => {
-  assert.equal(validatePropertyInput(validProperty).error, undefined);
+  const result = validatePropertyInput(validProperty);
+  assert.equal(result.error, undefined);
+  assert.equal(result.data.inventoryUnits, 3);
+});
+
+test("defaults accommodation inventory and rejects invalid unit counts", () => {
+  assert.equal(validatePropertyInput({ ...validProperty, inventoryUnits: undefined }).data.inventoryUnits, 1);
+  assert.match(validatePropertyInput({ ...validProperty, inventoryUnits: 0 }).error, /rooms or accommodation units/i);
 });
 
 test("accepts up to 50 photos and rejects the 51st", () => {
@@ -71,6 +79,7 @@ test("serializes PostgreSQL property rows for the public site and admin editor",
     rating: "4.8",
     images: [{ url: "https://example.com/stay.jpg", alt: "Coast" }],
     max_guests: 4,
+    inventory_units: 3,
     check_in_from: "14:00",
     check_out_by: "11:00",
     cancellation_policy: "Free cancellation",
@@ -82,6 +91,7 @@ test("serializes PostgreSQL property rows for the public site and admin editor",
   assert.equal(property.price, 250.5);
   assert.equal(property.rating, 4.8);
   assert.equal(property.maxGuests, 4);
+  assert.equal(property.inventoryUnits, 3);
   assert.equal(property.checkInFrom, "14:00");
   assert.deepEqual(property.amenities, ["Wi-Fi"]);
 });

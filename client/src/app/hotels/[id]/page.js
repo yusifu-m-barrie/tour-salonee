@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, Check, MapPin, Star } from "lucide-react";
-import BookingSearch from "../../../components/booking-search";
+import PropertyReservationForm from "../../../components/property-reservation-form";
 import FavoriteButton from "../../../components/favorite-button";
 import { formatPrice } from "../../../data/format-price";
 import { getPublicStayBySlug, propertyDatabaseIsConfigured } from "../../../lib/property-data";
@@ -26,8 +26,9 @@ export async function generateMetadata({ params }) {
   return { title: stay ? stay.name : "Stay not found" };
 }
 
-export default async function StayDetailsPage({ params }) {
+export default async function StayDetailsPage({ params, searchParams }) {
   const { id } = await params;
+  const query = await searchParams;
   const stay = await getPublicStayBySlug(id);
   if (!stay) notFound();
   const photos = stay.images?.length
@@ -130,20 +131,26 @@ export default async function StayDetailsPage({ params }) {
           )}
           <div className="preview-notice detail-notice">
             {propertyDatabaseIsConfigured
-              ? "Property content is managed in the Tour Salone admin dashboard. Live room availability and booking are not connected yet."
+              ? "Property content is managed in the Tour Salone admin dashboard. Test reservations use the listed nightly rate and never collect payment."
               : "This is an illustrative stay preview. Connect PostgreSQL and publish verified property content through the admin dashboard."}
           </div>
         </div>
         <aside className="detail-booking-card">
           <span className="eyebrow">A STARTING POINT</span>
-          <h2>Make it your trip.</h2>
+          <h2>Book your stay.</h2>
           <div className="detail-price"><strong>{formatPrice(stay.price, stay.currency)}</strong><span> / night</span></div>
-          <p>Illustrative nightly rate only. Confirm current prices, room options and terms with the property before making travel plans.</p>
-          <BookingSearch compact detailSearch initialDestination={stay.city} />
-          <span className="detail-search-note">This searches local listings for your destination; it does not check live room availability.</span>
+          <p>Choose your dates and guest count to check availability and reserve this stay.</p>
+          <PropertyReservationForm
+            enabled={propertyDatabaseIsConfigured && Boolean(stay.adminId)}
+            initialCheckIn={typeof query?.checkIn === "string" ? query.checkIn : ""}
+            initialCheckOut={typeof query?.checkOut === "string" ? query.checkOut : ""}
+            initialGuests={Number.isInteger(Number(query?.guests)) && Number(query?.guests) > 0 ? Math.min(Number(query.guests), 100) : 2}
+            initialRooms={Number.isInteger(Number(query?.rooms)) && Number(query?.rooms) > 0 ? Math.min(Number(query.rooms), 100) : 1}
+            stay={stay}
+          />
           <div className="booking-assurance">
-            <span><Check size={15} /> Explore local places</span>
-            <span><Check size={15} /> Save stays for later</span>
+            <span><Check size={15} /> Availability checked when booking</span>
+            <span><Check size={15} /> No payment collected in test mode</span>
           </div>
         </aside>
       </div>

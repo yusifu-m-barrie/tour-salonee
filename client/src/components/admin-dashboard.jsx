@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ROLE_LABELS, STAFF_INVITATION_ROLES, STAFF_MANAGEMENT_ROLES, USER_ROLES } from "../lib/access-control";
+import { DashboardThemeToggle, useDashboardTheme } from "./dashboard-theme";
 
 const blankProperty = {
   name: "",
@@ -45,6 +46,7 @@ const blankProperty = {
   images: [],
   amenities: [],
   maxGuests: "",
+  inventoryUnits: "1",
   checkInDate: "",
   checkInTime: "",
   checkInLegacyTime: false,
@@ -87,6 +89,7 @@ function propertyToForm(property) {
     rating: property.rating == null ? "" : String(property.rating),
     reviews: String(property.reviews ?? 0),
     maxGuests: property.maxGuests == null ? "" : String(property.maxGuests),
+    inventoryUnits: String(property.inventoryUnits ?? 1),
     images: property.images || [],
     amenities: property.amenities || [],
     checkInDate: checkIn.date,
@@ -140,6 +143,7 @@ function activityEntityLabel(entityType) {
 
 export default function AdminDashboard() {
   const router = useRouter();
+  const { theme, toggleTheme } = useDashboardTheme();
   const [admin, setAdmin] = useState(null);
   const [overview, setOverview] = useState(null);
   const [properties, setProperties] = useState([]);
@@ -517,18 +521,20 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="admin-app">
+    <div className="admin-app" data-dashboard-theme={theme}>
       <aside className="admin-sidebar">
         <Link className="admin-sidebar-brand" href="/">
           <span className="admin-brand-icon"><Compass size={22} /></span>
           <span><strong>tour salone</strong><small>TOURISM MANAGEMENT</small></span>
         </Link>
-        <span className="admin-nav-label">WORKSPACE</span>
-        <a className="admin-side-link is-active" href="#overview"><Globe2 size={17} /> Overview</a>
-        <a className="admin-side-link" href="#properties"><BedDouble size={17} /> Properties</a>
-        <a className="admin-side-link" href="#booking-statistics"><CalendarDays size={17} /> Bookings</a>
-        {(admin?.isOwner || admin?.role === USER_ROLES.authorityAdmin) && <a className="admin-side-link" href="#provider-applications"><Users size={17} /> Provider applications</a>}
-        {admin?.isOwner && <a className="admin-side-link" href="#administrators"><Users size={17} /> Staff access</a>}
+        <nav aria-label="Dashboard sections" className="admin-navigation">
+          <span className="admin-nav-label">WORKSPACE</span>
+          <a className="admin-side-link is-active" href="#overview"><Globe2 size={17} /> Overview</a>
+          <a className="admin-side-link" href="#properties"><BedDouble size={17} /> Properties</a>
+          <a className="admin-side-link" href="#booking-statistics"><CalendarDays size={17} /> Bookings</a>
+          {(admin?.isOwner || admin?.role === USER_ROLES.authorityAdmin) && <a className="admin-side-link" href="#provider-applications"><Users size={17} /> Provider applications</a>}
+          {admin?.isOwner && <a className="admin-side-link" href="#administrators"><Users size={17} /> Staff access</a>}
+        </nav>
         <div className="admin-sidebar-bottom">
           <span className="admin-sidebar-country"><span className="sierra-flag"><i /><i /><i /></span> Sierra Leone</span>
           <button className="admin-side-link admin-signout" onClick={signOut} type="button"><LogOut size={17} /> Sign out</button>
@@ -542,6 +548,8 @@ export default function AdminDashboard() {
             <span className="admin-avatar">{admin?.name?.slice(0, 1).toUpperCase() || "A"}</span>
             <span><strong>{admin?.name || "Administrator"}</strong><small>{ROLE_LABELS[admin?.role] || "Administrator"}</small></span>
             <ChevronDown size={15} />
+            <DashboardThemeToggle onToggle={toggleTheme} theme={theme} />
+            <button aria-label="Sign out" className="admin-mobile-signout" onClick={signOut} type="button"><LogOut size={16} /><span>Sign out</span></button>
             <button className="admin-report-button" onClick={exportReport} type="button"><Download size={15} /> Export report</button>
           </div>
         </header>
@@ -798,6 +806,7 @@ export default function AdminDashboard() {
                   </details>
                 </div>
                 <label>Maximum guests<input max="100" min="1" onChange={(event) => updateField("maxGuests", event.target.value)} placeholder="Optional" type="number" value={values.maxGuests} /></label>
+                <label>Available rooms / units<input max="100" min="1" onChange={(event) => updateField("inventoryUnits", event.target.value)} required type="number" value={values.inventoryUnits} /><small>Bookable rooms or units for overlapping dates.</small></label>
                 <label>Check-in date<input onChange={(event) => setValues((current) => ({ ...current, checkInDate: event.target.value, checkInLegacyTime: false }))} type="date" value={values.checkInDate} /></label>
                 <label>Check-in time<input onChange={(event) => setValues((current) => ({ ...current, checkInTime: event.target.value, checkInLegacyTime: false }))} type="time" value={values.checkInTime} /></label>
                 <label>Check-out date<input onChange={(event) => setValues((current) => ({ ...current, checkOutDate: event.target.value, checkOutLegacyTime: false }))} type="date" value={values.checkOutDate} /></label>

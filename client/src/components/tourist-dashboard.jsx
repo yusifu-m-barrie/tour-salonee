@@ -36,6 +36,7 @@ function money(amount, currency) {
 export default function TouristDashboard({ user }) {
   const [data, setData] = useState(null);
   const [destinations, setDestinations] = useState([]);
+  const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -55,12 +56,14 @@ export default function TouristDashboard({ user }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    const [result, destinationData] = await Promise.all([
+    const [result, destinationData, reservationData] = await Promise.all([
       request("/api/dashboard/overview"),
       request("/api/destinations"),
+      request("/api/reservations"),
     ]);
     setData(result);
     setDestinations(destinationData.destinations);
+    setReservations(reservationData.reservations);
     setProfileForm({
       name: result.profile?.name || user?.name || "",
       phone: result.profile?.phone || "",
@@ -217,6 +220,25 @@ export default function TouristDashboard({ user }) {
     }
   }
 
+  async function cancelReservation(reservation) {
+    if (!window.confirm(`Cancel reservation ${reservation.code}? No payment was taken.`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await request(`/api/reservations/${reservation.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "cancelled" }),
+      });
+      setNotice(`Reservation ${reservation.code} cancelled. No payment was taken.`);
+      await refresh();
+    } catch (cancelError) {
+      setError(cancelError.message || "Could not cancel this reservation.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const navigation = [
     { id: "overview", label: "My trips", href: "#overview", icon: Plane },
     { id: "bookings", label: "Bookings", href: "#bookings", icon: CalendarDays },
@@ -237,14 +259,14 @@ export default function TouristDashboard({ user }) {
       {notice && <p className="tms-inline-success" role="status"><Check size={15} />{notice}</p>}
 
       <section className="tms-stat-grid" id="overview">
-        <article className="tms-stat-card"><span className="tms-stat-icon blue"><Plane size={18} /></span><span>Upcoming trips</span><strong>{upcoming.length}</strong><small>Confirmed adventures</small></article>
+        <article className="tms-stat-card"><span className="tms-stat-icon blue"><Plane size={18} /></span><span>Upcoming trips</span><strong>{upcoming.length + reservations.filter((reservation) => reservation.status === "confirmed" && (reservation.checkIn || reservation.visitDate) >= new Date().toISOString().slice(0, 10)).length}</strong><small>Confirmed adventures</small></article>
         <article className="tms-stat-card"><span className="tms-stat-icon amber"><Clock3Icon /></span><span>Awaiting confirmation</span><strong>{bookings.filter((booking) => booking.status === "pending").length}</strong><small>Requests with providers</small></article>
         <article className="tms-stat-card"><span className="tms-stat-icon green"><Heart size={18} /></span><span>Saved places</span><strong>{data?.favorites?.length ?? 0}</strong><small>Places and tour packages</small></article>
         <article className="tms-stat-card"><span className="tms-stat-icon amber"><Bell size={18} /></span><span>Unread updates</span><strong>{unreadCount}</strong><small>Booking and account alerts</small></article>
       </section>
 
       <section className="tms-panel tms-section-panel" id="bookings">
-        <div className="tms-panel-heading"><div><span className="tms-eyebrow">YOUR ITINERARY</span><h2>My bookings</h2><p>Track confirmation, tour details and provider-recorded payments.</p></div><span className="tms-panel-chip">{bookings.length} total</span></div>
+        <div className="tms-panel-heading"><div><span className="tms-eyebrow">YOUR ITINERARY</span><h2>My bookings</h2><p>View tour requests, stay reservations and destination visits.</p></div><span className="tms-panel-chip">{bookings.length + reservations.length} total</span></div>
         <div className="tms-booking-list">
           {bookings.map((booking) => (
             <article className="tms-booking-row tourist-booking-row" key={booking.id}>
@@ -257,7 +279,26 @@ export default function TouristDashboard({ user }) {
               </div>
             </article>
           ))}
-          {!bookings.length && <div className="tms-empty-message">You have no bookings yet. Find a local experience below and start planning.</div>}
+          {reservations.map((reservation) => (
+            <article className="tms-booking-row tourist-booking-row" key={reservation.id}>
+              <span className="tms-stat-icon green"><MapPin size={17} /></span>
+              <div className="tms-booking-info">
+                <strong>{reservation.propertyName || reservation.destinationName} <span>· {reservation.code}</span></strong>
+                <small>{reservation.type === "accommodation" ? "Accommodation stay" : `Destination visit${reservation.destinationDistrict ? ` · ${reservation.destinationDistrict}` : ""}`}</small>
+                <small>
+                  {reservation.type === "accommodation"
+                    ? `${dateLabel(reservation.checkIn)} – ${dateLabel(reservation.checkOut)} · ${reservation.guests} guest(s) · ${money(reservation.totalAmount, reservation.currency)} estimate`
+                    : `${dateLabel(reservation.visitDate)} · ${reservation.guests} visitor(s) · No charge`}
+                </small>
+                <small className="tms-test-booking-note">Test booking · No payment taken</small>
+              </div>
+              <span className={`tms-status ${reservation.status}`}>{reservation.status}</span>
+              <div className="tms-booking-actions">
+                {reservation.status === "confirmed" && <button className="tms-secondary-button is-danger" disabled={busy} onClick={() => cancelReservation(reservation)} type="button">Cancel reservation</button>}
+              </div>
+            </article>
+          ))}
+          {!bookings.length && !reservations.length && <div className="tms-empty-message">You have no bookings yet. Find a local experience below and start planning.</div>}
         </div>
       </section>
 

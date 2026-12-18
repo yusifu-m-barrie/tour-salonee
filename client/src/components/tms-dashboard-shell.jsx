@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Compass, LogOut, MapPin } from "lucide-react";
 import { ROLE_LABELS } from "../lib/access-control";
+import { DashboardThemeToggle, useDashboardTheme } from "./dashboard-theme";
 
 export default function TmsDashboardShell({ user, title, eyebrow, active = "overview", navigation = [], children, toolbar }) {
   const router = useRouter();
+  const { theme, toggleTheme } = useDashboardTheme();
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
 
@@ -27,7 +29,7 @@ export default function TmsDashboardShell({ user, title, eyebrow, active = "over
   }
 
   return (
-    <div className="tms-dashboard">
+    <div className="tms-dashboard" data-dashboard-theme={theme}>
       <aside className="tms-sidebar">
         <Link className="tms-brand" href="/">
           <span className="tms-brand-mark"><Compass size={21} /></span>
@@ -58,7 +60,13 @@ export default function TmsDashboardShell({ user, title, eyebrow, active = "over
       <section className="tms-main">
         <header className="tms-topbar">
           <div className="tms-breadcrumb"><span>Workspace</span><span>/</span><strong>{title}</strong></div>
-          <div className="tms-topbar-actions">{toolbar}</div>
+          <div className="tms-topbar-actions">
+            {toolbar}
+            <DashboardThemeToggle onToggle={toggleTheme} theme={theme} />
+            <button className="tms-mobile-signout" disabled={signingOut} onClick={signOut} type="button">
+              <LogOut size={15} />{signingOut ? "Signing out…" : "Sign out"}
+            </button>
+          </div>
         </header>
         <div className="tms-content">
           <div className="tms-page-heading">

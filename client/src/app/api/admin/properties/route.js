@@ -46,11 +46,11 @@ export async function POST(request) {
     const { rows } = await pool.query(
       `INSERT INTO properties (
         id, slug, name, location, city, category, description, price, currency,
-        rating, reviews, images, amenities, max_guests, check_in_from,
+        rating, reviews, images, amenities, max_guests, inventory_units, check_in_from,
         check_out_by, cancellation_policy, featured, status
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
-        $13::jsonb, $14, $15, $16, $17, $18, $19
+        $13::jsonb, $14, $15, $16, $17, $18, $19, $20
       ) RETURNING *`,
       [
         randomUUID(),
@@ -67,6 +67,7 @@ export async function POST(request) {
         JSON.stringify(data.images),
         JSON.stringify(data.amenities),
         data.maxGuests,
+        data.inventoryUnits,
         data.checkInFrom,
         data.checkOutBy,
         data.cancellationPolicy,

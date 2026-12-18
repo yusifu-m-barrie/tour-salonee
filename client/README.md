@@ -1,5 +1,8 @@
 # Tour Salone
 
+For a concise explanation of the product goals, current tools, workflows and
+scope, see the [project overview](../PROJECT_OVERVIEW.md).
+
 The customer-facing site and tourism management workspace use the Next.js App
 Router. PostgreSQL stores user accounts, provider applications, staff
 invitations, destinations, tour packages, bookings, visit check-ins, payment
@@ -15,22 +18,23 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000). Create a production build
 with `npm run build`, then serve it with `npm start`.
 
-## Railway PostgreSQL and account setup
+## Neon PostgreSQL and account setup
 
-1. Add a PostgreSQL service to your Railway project. The app creates its
-   required tables and indexes on its first database connection.
-2. Set `DATABASE_URL` for the Next.js service to Railway's PostgreSQL
-   connection string. For local development, use a Railway public connection
-   URL if enabled; Railway's private/internal URL is only reachable by services
-   inside Railway.
+1. In Neon, use project `red-sound-70948994` and branch
+   `br-weathered-night-bmvizy8q` for development. Confirm the branch is the
+   intended development branch before connecting the app; schema setup creates
+   tables and indexes on its first database connection.
+2. Copy the branch's PostgreSQL connection string from the Neon Console and set
+   it as `DATABASE_URL` in the Next.js service. Keep the connection string
+   private; do not paste it into source files, commits or chat.
 3. Copy `.env.example` to `.env.local` and set `DATABASE_URL` and
    `ADMIN_SETUP_KEY`. Generate a long random setup key and keep both values
    server-only; do not use a `NEXT_PUBLIC_` prefix. Set `DATABASE_SSL=true`
    only if your PostgreSQL provider requires TLS. Dashboard photos are stored
    locally during development (up to 50 photos per property, destination or
-   package and one profile photo; JPEG, PNG, WebP and GIF are supported). For deployment,
-   mount persistent storage and set `PROPERTY_UPLOAD_DIRECTORY` to its
-   absolute path.
+   package and one profile photo; JPEG, PNG, WebP and GIF are supported). For
+   deployment, mount persistent storage and set `PROPERTY_UPLOAD_DIRECTORY` to
+   its absolute path.
 4. Start the website and open [http://localhost:3000/admin/setup](http://localhost:3000/admin/setup).
    Create the first owner account with the setup key. Initial setup is one-time.
 5. Sign in at [http://localhost:3000/admin/login](http://localhost:3000/admin/login).
@@ -52,16 +56,28 @@ with `npm run build`, then serve it with `npm start`.
    Travellers use `/workspace` to manage their profile, bookings, saved items,
    payment history, reviews and notifications.
 
+Travellers can reserve published properties or published destination visits
+after signing in or creating a traveller account. These reservations run in
+test mode: availability is checked and the booking is confirmed, but no
+payment is collected. Property reservations use the listed nightly rate as an
+estimate and reserve the configured room/unit inventory. Travellers can view
+or cancel reservations from their workspace.
+
+The repository's `.vscode/mcp.json` configures the Neon MCP server with OAuth,
+scoped to the Neon project above and enabling branch, schema and query tools.
+Secret values are hidden from MCP results. Reload VS Code and authorize Neon
+when prompted, then select the named branch when using Neon tools. This agent
+connection is separate from the app's `DATABASE_URL`.
+
 If the app is deployed at a non-local URL, optionally set `APP_BASE_URL` to
 the public origin so generated administrator invitations use that domain.
 
 When PostgreSQL is not configured, the public site shows clearly labelled
-illustrative content from `src/data/stays.js`. Existing Sanity documents are
-not imported automatically; add verified stays through the administrator
-dashboard and destinations through the authority workspace. Tour booking
-requests are confirmed or rejected by providers. Payment records are an
-offline ledger only: Tour Salone does not collect or process payments. Provider
-check-ins are used for destination and visitor-origin statistics.
+illustrative content from `src/data/stays.js`. Add verified stays through the
+administrator dashboard and destinations through the authority workspace.
+Tour booking requests are confirmed or rejected by providers. Payment records
+are an offline ledger only: Tour Salone does not collect or process payments.
+Provider check-ins are used for destination and visitor-origin statistics.
 
 ## Travel navigation
 
@@ -84,5 +100,3 @@ Run the focused checks with `npm test` and create an optimized build with
 - `src/lib/access-control.js` — account roles and invitation/application role lists
 - `src/lib/account-data.js` — registration validation and account onboarding rules
 - `src/lib/property-data.js` — property serialization, reads and validation
-
-The older standalone Express API is not connected to this Next.js dashboard.

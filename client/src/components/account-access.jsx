@@ -13,7 +13,7 @@ const providerRoles = [
   USER_ROLES.transportProvider,
 ];
 
-export default function AccountAccess({ initialMode = "login" }) {
+export default function AccountAccess({ initialMode = "login", redirectTo = "/workspace" }) {
   const router = useRouter();
   const [mode, setMode] = useState(initialMode);
   const [role, setRole] = useState(USER_ROLES.tourist);
@@ -35,7 +35,10 @@ export default function AccountAccess({ initialMode = "login" }) {
   function changeMode(nextMode) {
     setError("");
     setMode(nextMode);
-    router.replace(nextMode === "register" ? "/account?mode=register" : "/account", { scroll: false });
+    const query = new URLSearchParams();
+    if (nextMode === "register") query.set("mode", "register");
+    if (redirectTo !== "/workspace") query.set("redirect", redirectTo);
+    router.replace(`/account${query.size ? `?${query.toString()}` : ""}`, { scroll: false });
   }
 
   async function submit(event) {
@@ -51,7 +54,7 @@ export default function AccountAccess({ initialMode = "login" }) {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not access your account.");
-      router.replace("/workspace");
+      router.replace(isRegister && role !== USER_ROLES.tourist ? "/workspace" : redirectTo);
       router.refresh();
     } catch (requestError) {
       setError(requestError.message || "Could not reach the account service.");

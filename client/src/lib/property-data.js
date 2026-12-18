@@ -26,6 +26,7 @@ export function serializeProperty(property) {
     description: record.description,
     amenities: record.amenities || [],
     maxGuests: record.max_guests ?? undefined,
+    inventoryUnits: Number(record.inventory_units || 1),
     checkInFrom: record.check_in_from || "",
     checkOutBy: record.check_out_by || "",
     cancellationPolicy: record.cancellation_policy || "",
@@ -138,6 +139,12 @@ export function validatePropertyInput(input) {
   if (maxGuests !== null && (!Number.isInteger(maxGuests) || maxGuests < 1 || maxGuests > 100)) {
     return { error: "Maximum guests must be a whole number between 1 and 100." };
   }
+  const inventoryUnits = input.inventoryUnits === "" || input.inventoryUnits === null || input.inventoryUnits === undefined
+    ? 1
+    : Number(input.inventoryUnits);
+  if (!Number.isInteger(inventoryUnits) || inventoryUnits < 1 || inventoryUnits > 100) {
+    return { error: "Available rooms or accommodation units must be between 1 and 100." };
+  }
 
   if (input.status !== "draft" && input.status !== "published") {
     return { error: "Choose draft or published status." };
@@ -176,6 +183,7 @@ export function validatePropertyInput(input) {
       images: images.map((image) => ({ ...image, alt: image.alt || name })),
       amenities,
       maxGuests,
+      inventoryUnits,
       checkInFrom,
       checkOutBy,
       cancellationPolicy,

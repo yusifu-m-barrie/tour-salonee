@@ -2,7 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Compass, Leaf, Waves } from "lucide-react";
 import { experiences } from "../../data/stays";
+import DestinationVisitForm from "../../components/destination-visit-form";
+import { getPublishedDestinations } from "../../lib/destination-data";
 
+export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Things to do",
   description: "Get inspired by coast, wildlife and culture across Sierra Leone.",
@@ -14,7 +17,15 @@ const highlights = [
   { icon: <Compass size={18} />, label: "Local discovery" },
 ];
 
-export default function AttractionsPage() {
+export default async function AttractionsPage({ searchParams }) {
+  const query = await searchParams;
+  const destinations = await getPublishedDestinations();
+  const visitDestination = typeof query?.visitDestination === "string" ? query.visitDestination : "";
+  const initialVisitDate = typeof query?.visitDate === "string" ? query.visitDate : "";
+  const initialGuests = Number.isInteger(Number(query?.guests)) && Number(query?.guests) > 0
+    ? Math.min(Number(query.guests), 100)
+    : 2;
+
   return (
     <>
       <section className="attractions-hero">
@@ -32,7 +43,7 @@ export default function AttractionsPage() {
           <span className="eyebrow eyebrow-light">MORE THAN A PLACE ON THE MAP</span>
           <h1>Let the day<br /><em>surprise you.</em></h1>
           <p>Follow the coastline, the forest paths and the stories that make Salone feel like nowhere else.</p>
-          <Link className="button button-light" href="#experiences">
+          <Link className="button button-light" href="#bookable-destinations">
             Find your next moment <ArrowUpRight size={17} />
           </Link>
         </div>
@@ -54,6 +65,46 @@ export default function AttractionsPage() {
             ))}
           </div>
         </div>
+      </section>
+
+      <section className="bookable-destinations page-width" id="bookable-destinations">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">PLAN A VISIT</span>
+            <h2>Places to <em>experience.</em></h2>
+            <p>Reserve a visit to a destination published by the Sierra Leone tourism team.</p>
+          </div>
+        </div>
+        {destinations.length ? (
+          <div className="bookable-destination-grid">
+            {destinations.map((destination) => (
+              <article className="bookable-destination-card" key={destination.id}>
+                <div className="bookable-destination-image">
+                  <Image
+                    alt={destination.images?.[0]?.alt || destination.name}
+                    className="experience-photo"
+                    fill
+                    sizes="(max-width: 700px) 90vw, (max-width: 1000px) 45vw, 33vw"
+                    src={destination.images?.[0]?.url || "https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=1200&q=85"}
+                    unoptimized
+                  />
+                </div>
+                <div className="bookable-destination-copy">
+                  <span>{destination.district} · Sierra Leone</span>
+                  <h3>{destination.name}</h3>
+                  <p>{destination.description}</p>
+                  <DestinationVisitForm
+                    destination={destination}
+                    initialGuests={visitDestination === destination.id ? initialGuests : 2}
+                    initialVisitDate={visitDestination === destination.id ? initialVisitDate : ""}
+                  />
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="bookable-destinations-empty">There are no published destinations available to reserve yet. Check back after the tourism authority publishes destinations.</p>
+        )}
       </section>
 
       <section className="experiences-section page-width" id="experiences">

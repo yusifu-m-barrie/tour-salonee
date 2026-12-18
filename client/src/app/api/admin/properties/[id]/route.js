@@ -34,8 +34,8 @@ export async function PATCH(request, { params }) {
         slug = $2, name = $3, location = $4, city = $5, category = $6,
         description = $7, price = $8, currency = $9, rating = $10, reviews = $11,
         images = $12::jsonb, amenities = $13::jsonb, max_guests = $14,
-        check_in_from = $15, check_out_by = $16, cancellation_policy = $17,
-        featured = $18, status = $19, updated_at = NOW()
+        inventory_units = $15, check_in_from = $16, check_out_by = $17, cancellation_policy = $18,
+        featured = $19, status = $20, updated_at = NOW()
        WHERE id = $1
        RETURNING *`,
       [
@@ -53,6 +53,7 @@ export async function PATCH(request, { params }) {
         JSON.stringify(data.images),
         JSON.stringify(data.amenities),
         data.maxGuests,
+        data.inventoryUnits,
         data.checkInFrom,
         data.checkOutBy,
         data.cancellationPolicy,
