@@ -115,7 +115,25 @@ function validDateTimePair(date, time, isLegacyTime) {
 }
 
 function dateLabel(date) {
-  return new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(date));
+  const isCalendarDate = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  return new Intl.DateTimeFormat("en", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...(isCalendarDate ? { timeZone: "UTC" } : {}),
+  }).format(new Date(date));
+}
+
+function bookingTypeLabel(type) {
+  if (type === "accommodation") return "Stay";
+  if (type === "destination_visit") return "Destination visit";
+  return "Tour package";
+}
+
+function bookingStatusTone(status) {
+  if (["confirmed", "completed", "paid"].includes(status)) return "published";
+  if (["cancelled", "rejected", "refunded", "void"].includes(status)) return "cancelled";
+  return "draft";
 }
 
 function activityLabel(action) {
@@ -146,6 +164,12 @@ export default function AdminDashboard() {
   const { theme, toggleTheme } = useDashboardTheme();
   const [admin, setAdmin] = useState(null);
   const [overview, setOverview] = useState(null);
+  const [platformBookings, setPlatformBookings] = useState([]);
+  const [bookingPagination, setBookingPagination] = useState({ page: 1, pageSize: 25, total: 0, totalPages: 1 });
+  const [bookingTypeFilter, setBookingTypeFilter] = useState("all");
+  const [bookingStatusFilter, setBookingStatusFilter] = useState("all");
+  const [bookingSearch, setBookingSearch] = useState("");
+  const [bookingsLoading, setBookingsLoading] = useState(false);
   const [properties, setProperties] = useState([]);
   const [applications, setApplications] = useState([]);
   const [reviewNotes, setReviewNotes] = useState({});
@@ -190,12 +214,13 @@ export default function AdminDashboard() {
       return;
     }
     const canReviewApplications = session.admin.isOwner || session.admin.role === USER_ROLES.authorityAdmin;
-    const [propertyData, inviteData, staffData, applicationData, overviewData] = await Promise.all([
+    const [propertyData, inviteData, staffData, applicationData, overviewData, bookingData] = await Promise.all([
       request("/api/admin/properties"),
       session.admin.isOwner ? request("/api/admin/invitations") : Promise.resolve({ invitations: [] }),
       session.admin.isOwner ? request("/api/admin/staff") : Promise.resolve({ staff: [] }),
       canReviewApplications ? request("/api/admin/provider-applications") : Promise.resolve({ applications: [] }),
       request("/api/dashboard/overview"),
+      request("/api/admin/bookings"),
     ]);
     setAdmin(session.admin);
     setProperties(propertyData.properties);
@@ -203,7 +228,29 @@ export default function AdminDashboard() {
     setStaff(staffData.staff);
     setApplications(applicationData.applications);
     setOverview(overviewData);
+    setPlatformBookings(bookingData.bookings);
+    setBookingPagination(bookingData.pagination);
   }, [request, router]);
+
+  async function loadBookings(page = 1) {
+    setBookingsLoading(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        type: bookingTypeFilter,
+        status: bookingStatusFilter,
+      });
+      if (bookingSearch.trim()) params.set("q", bookingSearch.trim());
+      const result = await request(`/api/admin/bookings?${params.toString()}`);
+      setPlatformBookings(result.bookings);
+      setBookingPagination(result.pagination);
+    } catch (loadError) {
+      setError(loadError.message || "Could not load platform bookings.");
+    } finally {
+      setBookingsLoading(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -646,13 +693,31 @@ export default function AdminDashboard() {
               </div>
             </article>
             <article className="admin-panel admin-recent-bookings" id="booking-statistics">
-              <div className="admin-panel-heading"><div><span className="admin-eyebrow">RESERVATIONS</span><h2>Recent bookings</h2><p>Latest tour requests across the platform.</p></div></div>
+              <div className="admin-panel-heading"><div><span className="admin-eyebrow">RESERVATIONS</span><h2>All platform bookings</h2><p>Tour packages, accommodation stays and destination visits, newest first.</p></div><span className="admin-booking-total">{bookingPagination.total.toLocaleString("en-SL")} total</span></div>
+              <form className="admin-booking-filters" onSubmit={(event) => { event.preventDefault(); loadBookings(1); }}>
+                <label className="admin-booking-search"><Search size={16} /><input aria-label="Search bookings" maxLength={100} onChange={(event) => setBookingSearch(event.target.value)} placeholder="Search code, traveller or listing" value={bookingSearch} /></label>
+                <label><span>Booking type</span><select onChange={(event) => setBookingTypeFilter(event.target.value)} value={bookingTypeFilter}><option value="all">All types</option><option value="tour">Tour packages</option><option value="accommodation">Accommodation</option><option value="destination_visit">Destination visits</option></select></label>
+                <label><span>Status</span><select onChange={(event) => setBookingStatusFilter(event.target.value)} value={bookingStatusFilter}><option value="all">All statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option></select></label>
+                <button className="admin-secondary-button" disabled={bookingsLoading} type="submit"><Search size={14} />{bookingsLoading ? "Loading…" : "Apply filters"}</button>
+              </form>
               <div className="admin-table-wrap">
-                <table className="admin-property-table"><thead><tr><th>BOOKING</th><th>TRAVELLER</th><th>PACKAGE</th><th>TOUR DATE</th><th>STATUS</th></tr></thead>
-                  <tbody>{(overview?.recentBookings || []).map((booking) => <tr key={booking.id}><td><strong>{booking.code}</strong></td><td>{booking.touristName}</td><td>{booking.packageTitle}</td><td>{dateLabel(booking.tourDate)}</td><td><span className={`admin-status-pill ${booking.status === "confirmed" || booking.status === "completed" ? "published" : "draft"}`}>{booking.status}</span></td></tr>)}
-                    {!overview?.recentBookings?.length && <tr><td className="admin-empty-row" colSpan="5">No bookings to report yet.</td></tr>}
+                <table className="admin-property-table admin-bookings-table"><thead><tr><th>BOOKING</th><th>TYPE & LISTING</th><th>TRAVELLER</th><th>DATE</th><th>PARTY</th><th>AMOUNT / PAYMENT</th><th>STATUS</th></tr></thead>
+                  <tbody>{platformBookings.map((booking) => <tr key={`${booking.type}-${booking.id}`}>
+                    <td><strong>{booking.code}</strong>{booking.isTest && <small className="admin-test-booking-label">TEST · NO CHARGE</small>}</td>
+                    <td><span className="admin-booking-listing"><span className={`admin-booking-type ${booking.type}`}>{bookingTypeLabel(booking.type)}</span><strong>{booking.serviceName}</strong></span></td>
+                    <td>{booking.touristName}</td>
+                    <td>{booking.startsOn ? `${dateLabel(booking.startsOn)}${booking.endsOn ? ` – ${dateLabel(booking.endsOn)}` : ""}` : "—"}</td>
+                    <td>{booking.guests} guest{booking.guests === 1 ? "" : "s"}{booking.units ? <small>{booking.units} unit{booking.units === 1 ? "" : "s"}</small> : null}</td>
+                    <td><strong>{new Intl.NumberFormat("en-SL", { style: "currency", currency: booking.currency || "SLE", maximumFractionDigits: 0 }).format(booking.amount)}</strong><small>{booking.isTest ? "Not charged" : booking.paymentStatus.replaceAll("_", " ")}</small></td>
+                    <td><span className={`admin-status-pill ${bookingStatusTone(booking.status)}`}>{booking.status.replaceAll("_", " ")}</span></td>
+                  </tr>)}
+                    {!platformBookings.length && <tr><td className="admin-empty-row" colSpan="7">{bookingsLoading ? "Loading bookings…" : "No bookings match these filters."}</td></tr>}
                   </tbody>
                 </table>
+              </div>
+              <div className="admin-bookings-pagination">
+                <span>Showing {platformBookings.length ? (bookingPagination.page - 1) * bookingPagination.pageSize + 1 : 0}–{(bookingPagination.page - 1) * bookingPagination.pageSize + platformBookings.length} of {bookingPagination.total} bookings</span>
+                <div><button className="admin-secondary-button" disabled={bookingsLoading || bookingPagination.page <= 1} onClick={() => loadBookings(bookingPagination.page - 1)} type="button">Previous</button><span>Page {bookingPagination.page} of {bookingPagination.totalPages}</span><button className="admin-secondary-button" disabled={bookingsLoading || bookingPagination.page >= bookingPagination.totalPages} onClick={() => loadBookings(bookingPagination.page + 1)} type="button">Next</button></div>
               </div>
             </article>
           </section>

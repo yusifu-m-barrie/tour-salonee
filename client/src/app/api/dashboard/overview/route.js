@@ -20,7 +20,7 @@ async function getAdministratorOverview(pool) {
          (SELECT COUNT(*) FROM users)::int AS users,
          (SELECT COUNT(*) FROM destinations)::int AS destinations,
          (SELECT COUNT(*) FROM users WHERE role IN ('tour_operator','tour_guide','accommodation_manager','transport_provider') AND status = 'active')::int AS businesses,
-         (SELECT COUNT(*) FROM bookings)::int AS bookings,
+         ((SELECT COUNT(*) FROM bookings) + (SELECT COUNT(*) FROM travel_reservations))::int AS bookings,
          (SELECT COUNT(*) FROM provider_applications WHERE status = 'pending')::int AS pending_approvals`,
     ),
     pool.query(
@@ -46,8 +46,13 @@ async function getAdministratorOverview(pool) {
        FROM users`,
     ),
     pool.query(
-      `SELECT status, COUNT(*)::int AS count
-       FROM bookings GROUP BY status ORDER BY status`,
+      `SELECT status, SUM(count)::int AS count
+       FROM (
+         SELECT status, COUNT(*)::int AS count FROM bookings GROUP BY status
+         UNION ALL
+         SELECT status, COUNT(*)::int AS count FROM travel_reservations GROUP BY status
+       ) AS booking_statuses
+       GROUP BY status ORDER BY status`,
     ),
     pool.query(
       `SELECT destinations.name, destinations.district, COUNT(trip_checkins.id)::int AS visits
