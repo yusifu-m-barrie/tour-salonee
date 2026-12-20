@@ -1,3 +1,5 @@
+import { PLACE_CATEGORIES } from "../data/places.js";
+
 const currencies = ["SLE", "USD", "EUR", "GBP"];
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -8,6 +10,7 @@ function optionalImageUrl(value) {
   if (/^\/api\/property-photos\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:jpg|png|webp|gif)$/i.test(value)) {
     return true;
   }
+  if (/^\/places\/[a-z0-9-]+\.webp$/.test(value)) return true;
   try {
     return ["http:", "https:"].includes(new URL(value).protocol);
   } catch {
@@ -43,6 +46,7 @@ export function serializeDestination(row) {
     name: row.name,
     slug: row.slug,
     district: row.district,
+    category: row.category,
     description: row.description,
     imageUrl: row.image_url || "",
     images: Array.isArray(row.images) && row.images.length
@@ -68,8 +72,10 @@ export function validateDestinationInput(input) {
   const district = typeof input.district === "string" ? input.district.trim() : "";
   const description = typeof input.description === "string" ? input.description.trim() : "";
   const imageUrl = typeof input.imageUrl === "string" ? input.imageUrl.trim() : "";
+  const category = input.category ?? "culture";
   const status = input.status;
 
+  if (!Object.hasOwn(PLACE_CATEGORIES, category)) return { error: "Choose a type of place." };
   if (name.length < 2 || name.length > 120) return { error: "Destination name must be 2–120 characters." };
   if (!slugPattern.test(slug) || slug.length > 120) return { error: "Use a lowercase, URL-friendly destination slug." };
   if (district.length < 2 || district.length > 100) return { error: "Enter the district for this destination." };
@@ -85,7 +91,7 @@ export function validateDestinationInput(input) {
   const coverImageUrl = images[0]?.url || imageUrl;
   if (status !== "draft" && status !== "published") return { error: "Choose draft or published status." };
 
-  return { data: { name, slug, district, description, imageUrl: coverImageUrl, images, status, featured: input.featured === true } };
+  return { data: { name, slug, district, category, description, imageUrl: coverImageUrl, images, status, featured: input.featured === true } };
 }
 
 export function serializePackage(row) {

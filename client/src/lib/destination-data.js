@@ -1,17 +1,23 @@
+import { places } from "../data/places.js";
 import { connectToPostgres, isPostgresConfigured } from "./postgres.js";
 import { serializeDestination } from "./tms-data.js";
 
+// What to type into the stay search to find somewhere close to each place.
+const STAY_SEARCH = {
+  "tokeh-beach": "Tokeh",
+  "river-number-two-beach": "Tokeh",
+  "bureh-beach": "Tokeh",
+  "kent-beach": "Banana Islands",
+  "banana-islands": "Banana Islands",
+};
+const withStaySearch = (place) => ({ ...place, staySearch: STAY_SEARCH[place.slug] || "Freetown" });
+
 export async function getPublishedDestinations() {
-  if (!isPostgresConfigured()) return [];
+  if (!isPostgresConfigured()) return places.map(withStaySearch);
 
   const pool = await connectToPostgres();
   const { rows } = await pool.query(
-    `SELECT destinations.*, COUNT(trip_checkins.id)::int AS visits
-     FROM destinations
-     LEFT JOIN trip_checkins ON trip_checkins.destination_id = destinations.id
-     WHERE destinations.status = 'published'
-     GROUP BY destinations.id
-     ORDER BY destinations.featured DESC, destinations.name ASC`,
+    "SELECT * FROM destinations WHERE status = 'published' ORDER BY featured DESC, name ASC",
   );
-  return rows.map(serializeDestination);
+  return rows.map((row) => withStaySearch(serializeDestination(row)));
 }

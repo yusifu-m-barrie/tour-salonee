@@ -9,19 +9,20 @@ export const metadata = {
 const helpTopics = [
   {
     question: "Can I book a room on Tour Salone?",
-    answer: "Not yet. The current site helps you discover properties and compare illustrative listing details. Live room availability, reservations and payments are not connected.",
+    answer: "Yes. Anyone can look at the hotels, and you sign in with a traveller account to book. Choose your check-in date, the number of nights, the room or bed type and the number of guests. The property or the administrator then accepts or rejects your request, and the answer appears in your bookings. No payment is taken online. Hotels marked “Rate on request” have not confirmed their prices, so contact them directly.",
   },
   {
-    question: "Are the prices and guest ratings live?",
-    answer: "No. Preview listings, rates and review scores are illustrative until verified property details and a booking service are connected.",
+    question: "How do I book a visit to a beach, island or attraction?",
+    answer: "Open the place, choose a date and the number of visitors, then sign in with your traveller account. Visits are free, and the destination team accepts or rejects each request.",
   },
   {
-    question: "How do I add or update a property?",
-    answer: "Property managers can sign in to the Tour Salone admin dashboard to add, edit and publish listings. Contact the site owner for an administrator invitation.",
+    id: "add-your-business",
+    question: "How do I add my hotel, tours or guide service?",
+    answer: "Contact the Tour Salone administrator with your business name, role, email address and phone number. The administrator adds your account and gives you your sign-in details. Only travellers can register on the website themselves.",
   },
   {
-    question: "Where can I find travel-planning information?",
-    answer: "Use the travel guides for flights, car hire and airport transfers, and check current details directly with airlines and local providers.",
+    question: "Who can register on the website?",
+    answer: "Anyone planning a trip. A traveller account is ready to use straight away.",
   },
 ];
 
@@ -30,13 +31,12 @@ export default function HelpPage() {
     <div className="help-page page-width">
       <div className="help-intro">
         <span className="travel-guide-icon"><CircleHelp size={22} /></span>
-        <span className="eyebrow">HERE TO HELP</span>
         <h1>Planning a trip to Salone?</h1>
-        <p>Here are a few answers about exploring Tour Salone and using the current preview site.</p>
+        <p>Here are a few answers about exploring Tour Salone and your account.</p>
       </div>
       <div className="help-topic-list">
         {helpTopics.map((topic) => (
-          <section className="help-topic" key={topic.question}>
+          <section className="help-topic" id={topic.id} key={topic.question}>
             <h2>{topic.question}</h2>
             <p>{topic.answer}</p>
           </section>
@@ -44,7 +44,7 @@ export default function HelpPage() {
       </div>
       <div className="help-links">
         <Link className="button button-dark" href="/hotels">Explore places to stay <ArrowUpRight size={16} /></Link>
-        <Link className="text-link" href="/travel/flights">Open travel guides <ArrowUpRight size={16} /></Link>
+        <Link className="text-link" href="/attractions">See things to do <ArrowUpRight size={16} /></Link>
       </div>
     </div>
   );

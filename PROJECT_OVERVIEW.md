@@ -10,16 +10,15 @@ applications and bookings.
 The product goal is a polished, responsive, locally relevant experience:
 
 - Help visitors explore Sierra Leone and compare accommodation and tour options.
-- Give tourism providers a way to apply, publish packages and manage booking
-  requests.
-- Give tourism authority staff tools to review providers, publish destinations
-  and share announcements.
-- Give the platform owner tools to manage accommodation listings, staff access
-  and platform activity.
+- Give tourism providers a way to publish packages and manage booking requests.
+- Give tourism authority staff tools to publish destinations and share
+  announcements.
+- Give the platform owner tools to manage accommodation listings, add users
+  and review platform activity.
 - Give travellers a workspace for their bookings, saved items, profile and
   notifications.
-- Let travellers reserve accommodation and destination visits in no-charge
-  test mode.
+- Let anyone browse, and let signed-in travellers request hotel rooms and
+  destination visits that an administrator or officer accepts or rejects.
 
 The visual direction uses familiar travel-booking patterns, adapted for Tour
 Salone and Sierra Leone. It is not intended to reproduce another booking
@@ -53,30 +52,27 @@ service's exact branding or design.
 
 ### Public website
 
-Travellers can browse accommodation, attractions and destinations, and view
-tour packages. The site includes informational travel guides for flights, car
-hire and airport transfers. Those guides are not live transport search or
-booking systems.
+Travellers can browse beaches, hotels, islands and things to do, search and
+filter them, and view tour packages. Each place has its own page with photos, a
+description and a visit reservation form.
 
-### Accounts and provider onboarding
+### Accounts
 
-- Travellers can register and manage an account.
-- Tourism operators, tour guides, accommodation managers and transport
-  providers can apply for an account.
-- Provider applications start pending and are reviewed by an authorized
-  tourism authority administrator.
-- Public registration cannot create administrator or staff accounts.
+- Public registration creates traveller accounts only.
+- The owner adds every other account: tour operators, tour guides,
+  accommodation managers, transport providers and staff.
+- People added by the owner change their temporary password at first sign-in.
 
 ### Platform owner and staff
 
-The owner can create and manage accommodation listings, invite staff, manage
-staff access and review platform activity. Invitations are single-use and
+The owner can create and manage accommodation listings, add or invite users,
+manage their access and review platform activity. Invitations are single-use and
 expire. Removing staff access suspends the account and revokes its active
 sessions; records are retained.
 
 ### Tourism authority
 
-Tourism authority administrators can review provider applications, publish
+Tourism authority administrators can publish
 destinations and issue tourism announcements. Destination managers have
 authority-scoped access.
 
@@ -84,7 +80,8 @@ authority-scoped access.
 
 Approved providers use the workspace to manage tour packages and booking
 requests. The platform supports booking status updates, offline payment
-records, tour check-ins and visitor-origin information.
+records, tour check-ins and visitor-origin information. Accommodation managers
+also accept or reject room bookings for the properties they are in charge of.
 
 ### Travellers
 
@@ -110,9 +107,9 @@ bookings, saved items, payment history, reviews and notifications.
   environment variables.
 - Payment information is an offline ledger. The application does not collect
   card or mobile-money payments.
-- Reservations for published properties and destinations are test-mode only.
-  Stay availability is checked against configured room/unit inventory, test
-  reservations are confirmed, and no payment is collected.
+- Hotel and visit bookings start as requests. Availability is checked for each
+  room type and night, and an administrator or the officer in charge accepts or
+  rejects the request. No payment is collected online.
 
 ## Run and verify locally
 
@@ -134,7 +131,7 @@ npm run dev
 
 Open `http://localhost:3010`. The default Next.js development port is `3000`;
 set `PORT` when that port is already in use. Initial owner setup is at
-`/admin/setup`, and the admin sign-in page is at `/admin/login`.
+`/admin/setup`, and everyone signs in at `/login`.
 
 Useful commands, run from `client`:
 
@@ -150,7 +147,7 @@ The operational setup and deployment steps are documented in
 ## Current scope boundaries
 
 - The application provides tourism discovery and booking-request workflows,
-  not a live flight, car-hire or airport-transfer inventory.
+  not flight, car-hire or airport-transfer bookings.
 - Booking payments are recorded for operational tracking; they are not
   processed by a payment gateway.
 - Live transport search and online payment processing are outside the current

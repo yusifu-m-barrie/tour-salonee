@@ -1,52 +1,43 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateRegistrationInput } from "./account-data.js";
-import { USER_ROLES } from "./access-control.js";
+import { validateAdminUserInput, validateRegistrationInput } from "./account-data.js";
+import { STAFF_MANAGEMENT_ROLES, USER_ROLES } from "./access-control.js";
 
-const touristRegistration = {
-  name: "Aminata Koroma",
-  email: " aminata@example.com ",
-  password: "a-secure-password-123",
-  role: USER_ROLES.tourist,
-};
+const person = { name: "Aminata Koroma", email: " Aminata@example.com ", password: "a-secure-password-123" };
 
-test("normalizes tourist registration and activates the account", () => {
-  const result = validateRegistrationInput(touristRegistration);
-
-  assert.equal(result.error, undefined);
-  assert.equal(result.data.email, "aminata@example.com");
-  assert.equal(result.data.status, "active");
+test("public registration creates an active traveller account", () => {
+  for (const input of [person, { ...person, role: USER_ROLES.tourist }]) {
+    const { data, error } = validateRegistrationInput(input);
+    assert.equal(error, undefined);
+    assert.equal(data.email, "aminata@example.com");
+    assert.equal(data.role, USER_ROLES.tourist);
+    assert.equal(data.status, "active");
+  }
 });
 
-test("keeps provider registrations pending and validates their application details", () => {
-  const result = validateRegistrationInput({
-    ...touristRegistration,
-    role: USER_ROLES.tourOperator,
-    organizationName: "Salone Trails",
-    applicationNote: "We run guided cultural and nature tours in the Western Area.",
-  });
-
-  assert.equal(result.error, undefined);
-  assert.equal(result.data.status, "pending");
-  assert.equal(result.data.role, USER_ROLES.tourOperator);
+test("public registration refuses every other role", () => {
+  for (const role of [...STAFF_MANAGEMENT_ROLES, USER_ROLES.superAdmin]) {
+    assert.match(validateRegistrationInput({ ...person, role }).error, /only traveller accounts/i);
+  }
 });
 
-test("rejects staff roles from public registration", () => {
-  const result = validateRegistrationInput({
-    ...touristRegistration,
-    role: USER_ROLES.authorityAdmin,
-  });
-
-  assert.match(result.error, /eligible account type/i);
+test("the owner can add every role except tourist and owner", () => {
+  for (const role of STAFF_MANAGEMENT_ROLES) {
+    const { data, error } = validateAdminUserInput({ ...person, role, organizationName: "Salone Trails" });
+    assert.equal(error, undefined);
+    assert.equal(data.role, role);
+  }
+  for (const role of [USER_ROLES.tourist, USER_ROLES.superAdmin, ""]) {
+    assert.match(validateAdminUserInput({ ...person, role }).error, /choose a role/i);
+  }
 });
 
-test("requires meaningful provider application details", () => {
-  const result = validateRegistrationInput({
-    ...touristRegistration,
-    role: USER_ROLES.transportProvider,
-    organizationName: "Salone Cars",
-    applicationNote: "short",
-  });
+test("businesses need a name but guides and staff do not", () => {
+  assert.match(validateAdminUserInput({ ...person, role: USER_ROLES.transportProvider }).error, /business or service name/i);
+  assert.equal(validateAdminUserInput({ ...person, role: USER_ROLES.tourGuide }).error, undefined);
+  assert.equal(validateAdminUserInput({ ...person, role: USER_ROLES.customerSupport }).error, undefined);
+});
 
-  assert.match(result.error, /service or qualifications/i);
+test("short passwords are refused", () => {
+  assert.match(validateAdminUserInput({ ...person, role: USER_ROLES.tourGuide, password: "short" }).error, /at least 12/i);
 });

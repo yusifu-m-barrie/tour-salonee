@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminFromRequest, isSameOriginRequest } from "../../../../../lib/admin-auth";
 import { connectToPostgres, isPostgresConfigured } from "../../../../../lib/postgres";
-import { serializeProperty, validatePropertyInput } from "../../../../../lib/property-data";
+import { serializeAdminProperty, validatePropertyInput } from "../../../../../lib/property-data";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -29,13 +29,19 @@ export async function PATCH(request, { params }) {
     const { data, error } = validatePropertyInput(body);
     if (error) return NextResponse.json({ error }, { status: 400 });
     const pool = await connectToPostgres();
+    if (data.managerId && !(await pool.query(
+      "SELECT 1 FROM users WHERE id = $1 AND role = 'accommodation_manager' AND status = 'active'", [data.managerId],
+    )).rowCount) {
+      return NextResponse.json({ error: "The officer in charge must be an active accommodation manager." }, { status: 400 });
+    }
     const { rows } = await pool.query(
       `UPDATE properties SET
         slug = $2, name = $3, location = $4, city = $5, category = $6,
         description = $7, price = $8, currency = $9, rating = $10, reviews = $11,
         images = $12::jsonb, amenities = $13::jsonb, max_guests = $14,
         inventory_units = $15, check_in_from = $16, check_out_by = $17, cancellation_policy = $18,
-        featured = $19, status = $20, updated_at = NOW()
+        featured = $19, status = $20,
+        room_types = $21::jsonb, manager_id = $22, updated_at = NOW()
        WHERE id = $1
        RETURNING *`,
       [
@@ -59,10 +65,12 @@ export async function PATCH(request, { params }) {
         data.cancellationPolicy,
         data.featured,
         data.status,
+        JSON.stringify(data.roomTypes),
+        data.managerId,
       ],
     );
     if (!rows[0]) return NextResponse.json({ error: "Property was not found." }, { status: 404 });
-    return NextResponse.json({ property: serializeProperty(rows[0]) });
+    return NextResponse.json({ property: serializeAdminProperty(rows[0]) });
   } catch (error) {
     if (error?.code === "23505") {
       return NextResponse.json({ error: "That property URL is already in use." }, { status: 409 });
@@ -91,6 +99,9 @@ export async function DELETE(request, { params }) {
     if (!rowCount) return NextResponse.json({ error: "Property was not found." }, { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (["23001", "23503"].includes(error?.code)) {
+      return NextResponse.json({ error: "This property has bookings, so it cannot be deleted. Set it to draft to hide it." }, { status: 409 });
+    }
     console.error("Admin property deletion failed:", error.name);
     return NextResponse.json({ error: "Could not delete this property." }, { status: 503 });
   }

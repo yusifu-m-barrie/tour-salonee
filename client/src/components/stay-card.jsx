@@ -4,12 +4,13 @@ import { ArrowUpRight, MapPin } from "lucide-react";
 import FavoriteButton from "./favorite-button";
 import { formatPrice } from "../data/format-price";
 
-export default function StayCard({ stay, featured = false, viewMode = "grid" }) {
+export default function StayCard({ stay, featured = false, viewMode = "grid", search = "" }) {
+  const href = `/hotels/${stay.id}${search ? `?${search}` : ""}`;
   const isList = viewMode === "list";
 
   return (
     <article className={`stay-card${featured ? " stay-card-featured" : ""}${isList ? " stay-card-list" : ""}`}>
-      <Link aria-label={`View ${stay.name}`} className="stay-image-link" href={`/hotels/${stay.id}`}>
+      <Link aria-label={`View ${stay.name}`} className="stay-image-link" href={href}>
         <div className="stay-image">
           <Image
             alt={stay.imageAlt}
@@ -26,7 +27,7 @@ export default function StayCard({ stay, featured = false, viewMode = "grid" }) 
       <div className="stay-info">
         <div className="stay-heading">
           <div>
-            <h3><Link href={`/hotels/${stay.id}`}>{stay.name}</Link></h3>
+            <h3><Link href={href}>{stay.name}</Link></h3>
             <p className="stay-location"><MapPin size={14} />{stay.location}</p>
             {isList && (
               <span className="stay-distance">
@@ -47,8 +48,8 @@ export default function StayCard({ stay, featured = false, viewMode = "grid" }) 
           </div>
         )}
         <div className="stay-card-bottom">
-          <span className="stay-price"><strong>{formatPrice(stay.price, stay.currency)}</strong> <span>/ night, example rate</span></span>
-          <Link aria-label={`See details for ${stay.name}`} className="stay-arrow" href={`/hotels/${stay.id}`}>
+          <span className="stay-price">{stay.roomTypes?.length > 1 && <span>From </span>}<strong>{formatPrice(stay.price, stay.currency)}</strong> {stay.price > 0 && <span>/ night</span>}</span>
+          <Link aria-label={`See details for ${stay.name}`} className="stay-arrow" href={href}>
             {isList ? <>View property <ArrowUpRight size={16} /></> : <ArrowUpRight size={18} />}
           </Link>
         </div>

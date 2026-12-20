@@ -22,6 +22,7 @@ export const ROLE_LABELS = {
   [USER_ROLES.customerSupport]: "Customer support",
 };
 
+// Only travellers register publicly at /register. Every other account is added by the owner.
 export const PROVIDER_APPLICATION_ROLES = [
   USER_ROLES.tourOperator,
   USER_ROLES.tourGuide,
@@ -29,18 +30,12 @@ export const PROVIDER_APPLICATION_ROLES = [
   USER_ROLES.transportProvider,
 ];
 
-export const STAFF_INVITATION_ROLES = [
+// Roles the owner can give, either by adding the account or by sending an invitation.
+export const STAFF_MANAGEMENT_ROLES = [
   USER_ROLES.authorityAdmin,
   USER_ROLES.destinationManager,
-  USER_ROLES.tourGuide,
-  USER_ROLES.accommodationManager,
-  USER_ROLES.transportProvider,
   USER_ROLES.customerSupport,
-];
-
-export const STAFF_MANAGEMENT_ROLES = [
-  ...STAFF_INVITATION_ROLES,
-  USER_ROLES.tourOperator,
+  ...PROVIDER_APPLICATION_ROLES,
 ];
 
 export const ADMIN_ACCESS_ROLES = [
@@ -67,6 +62,16 @@ export function isAdminAccessRole(role) {
 
 export function isAuthorityAccessRole(role) {
   return AUTHORITY_ACCESS_ROLES.includes(role);
+}
+
+/**
+ * Who may accept or reject a stay or visit request: administrators for any of them, an
+ * accommodation manager for the hotels they are in charge of, a destination manager for visits.
+ */
+export function canDecideReservation(user, { type, managerId }) {
+  if (isAdminAccessRole(user.role)) return true;
+  if (type === "accommodation") return user.role === USER_ROLES.accommodationManager && Boolean(managerId) && managerId === user.id;
+  return type === "destination_visit" && user.role === USER_ROLES.destinationManager;
 }
 
 export function isProviderAccessRole(role) {

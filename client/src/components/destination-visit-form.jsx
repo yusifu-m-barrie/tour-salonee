@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowRight, BadgeCheck, LoaderCircle } from "lucide-react";
 
-export default function DestinationVisitForm({ destination, initialVisitDate = "", initialGuests = 2 }) {
+export default function DestinationVisitForm({ destination, initialVisitDate = "", initialGuests = 2, viewer }) {
   const [visitDate, setVisitDate] = useState(initialVisitDate);
   const [guests, setGuests] = useState(String(initialGuests));
   const [busy, setBusy] = useState(false);
@@ -13,15 +13,18 @@ export default function DestinationVisitForm({ destination, initialVisitDate = "
 
   function redirectToAccount() {
     const query = new URLSearchParams({
-      visitDestination: destination.id,
       visitDate,
       guests,
     });
-    window.location.assign(`/account?mode=login&redirect=${encodeURIComponent(`/attractions?${query.toString()}#bookable-destinations`)}`);
+    window.location.assign(`/login?redirect=${encodeURIComponent(`/places/${destination.slug}?${query.toString()}#book`)}`);
   }
 
   async function submit(event) {
     event.preventDefault();
+    if (viewer === "guest") {
+      redirectToAccount();
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -35,7 +38,7 @@ export default function DestinationVisitForm({ destination, initialVisitDate = "
         redirectToAccount();
         return;
       }
-      if (!response.ok) throw new Error(result.error || "Could not reserve this visit.");
+      if (!response.ok) throw new Error(result.error || "Could not send this request.");
       setReservation(result.reservation);
     } catch (requestError) {
       setError(requestError.message || "Could not reach the reservation service.");
@@ -45,24 +48,23 @@ export default function DestinationVisitForm({ destination, initialVisitDate = "
   }
 
   return (
-    <div className="destination-visit-booking">
+    <div className="destination-visit-booking" id="book">
       {reservation ? (
         <div className="reservation-confirmation compact" role="status">
           <BadgeCheck size={20} />
-          <strong>Test visit confirmed</strong>
-          <span>{reservation.code} · No payment taken</span>
-          <a href="/workspace#bookings">View reservation <ArrowRight size={14} /></a>
+          <strong>Visit request sent</strong>
+          <span>Reference {reservation.code}. The answer will appear in your bookings.</span>
+          <a href="/workspace#bookings">View your bookings <ArrowRight size={14} /></a>
         </div>
       ) : (
         <form className="destination-visit-form" onSubmit={submit}>
           <label>Visit date<input min={minDate} onChange={(event) => setVisitDate(event.target.value)} required type="date" value={visitDate} /></label>
           <label>Visitors<input max="100" min="1" onChange={(event) => setGuests(event.target.value)} required type="number" value={guests} /></label>
           {error && <p className="reservation-error" role="alert">{error}</p>}
-          <button className="tms-primary-button" disabled={busy} type="submit">
+          {viewer === "staff" ? <p className="reservation-error">Only traveller accounts can book. You are signed in with a staff or business account.</p> : <button className="tms-primary-button" disabled={busy} type="submit">
             {busy ? <LoaderCircle className="account-spinner" size={15} /> : null}
-            {busy ? "Confirming…" : "Reserve free test visit"}
-          </button>
-          <small>No payment required. Sign in or create a traveller account to confirm.</small>
+            {busy ? "Sending…" : "Book"}
+          </button>}
         </form>
       )}
     </div>

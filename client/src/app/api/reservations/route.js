@@ -3,7 +3,9 @@ import { NextResponse } from "next/server";
 import { getUserFromRequest, isSameOriginRequest } from "../../../lib/admin-auth";
 import { USER_ROLES } from "../../../lib/access-control";
 import { connectToPostgres, isPostgresConfigured } from "../../../lib/postgres";
-import { nightsBetween, validateTravelReservationInput } from "../../../lib/travel-reservations";
+import { getHeldRooms, serializeProperty } from "../../../lib/property-data";
+import { roomsLeft } from "../../../lib/rooms";
+import { nightsBetween, stayTotal, validateTravelReservationInput } from "../../../lib/travel-reservations";
 
 export async function GET(request) {
   if (!isPostgresConfigured()) return NextResponse.json({ error: "Reservations are unavailable until PostgreSQL is configured." }, { status: 503 });
@@ -43,7 +45,9 @@ export async function GET(request) {
         currency: row.currency,
         status: row.status,
         paymentStatus: row.payment_status,
-        isTest: row.is_test,
+        roomName: row.room_name,
+        bedType: row.bed_type,
+        decisionNote: row.decision_note,
         createdAt: row.created_at,
       })),
     });
@@ -85,45 +89,59 @@ export async function POST(request) {
       let totalAmount = 0;
       let currency = "SLE";
       let reservationName = "";
+      let room = null;
+      let bedType = "";
 
       if (data.type === "accommodation") {
         const { rows } = await client.query(
-          `SELECT id, name, price, currency, max_guests, inventory_units
+          `SELECT *
            FROM properties
            WHERE slug = $1 AND status = 'published'
            FOR UPDATE`,
           [data.propertySlug],
         );
-        property = rows[0];
+        property = rows[0] && serializeProperty(rows[0]);
         if (!property) {
           await client.query("ROLLBACK");
           return NextResponse.json({ error: "This accommodation is not currently available to book." }, { status: 404 });
         }
-        if (data.units > property.inventory_units) {
+        if (!(property.price > 0)) {
           await client.query("ROLLBACK");
-          return NextResponse.json({ error: `This property has up to ${property.inventory_units} room(s) or unit(s) available per reservation.` }, { status: 400 });
+          return NextResponse.json({ error: "This property has no confirmed rate yet, so it cannot be booked online." }, { status: 409 });
         }
-        if (property.max_guests && data.guests > property.max_guests * data.units) {
+        if (property.roomTypes.length) {
+          room = property.roomTypes.find((item) => item.id === data.roomTypeId);
+          if (!room) {
+            await client.query("ROLLBACK");
+            return NextResponse.json({ error: "Choose one of the room types at this property." }, { status: 400 });
+          }
+        } else if (!data.bedType) {
           await client.query("ROLLBACK");
-          return NextResponse.json({ error: `This reservation allows up to ${property.max_guests * data.units} guest(s).` }, { status: 400 });
+          return NextResponse.json({ error: "Choose a bed type." }, { status: 400 });
+        }
+        bedType = room?.bed || data.bedType;
+        const guestsPerRoom = room?.maxGuests || property.maxGuests;
+        if (guestsPerRoom && data.guests > guestsPerRoom * data.units) {
+          await client.query("ROLLBACK");
+          return NextResponse.json({ error: `${data.units} room(s) of this type can take up to ${guestsPerRoom * data.units} guest(s). Add a room or choose a larger one.` }, { status: 400 });
         }
 
-        const conflicts = await client.query(
-          `SELECT COALESCE(SUM(units), 0)::int AS reserved_units
-           FROM travel_reservations
-           WHERE property_id = $1 AND status = 'confirmed'
-             AND check_in < $3::date AND check_out > $2::date
-           `,
-          [property.id, data.checkIn, data.checkOut],
-        );
-        if (conflicts.rows[0].reserved_units + data.units > property.inventory_units) {
+        // The property row is locked above, so two travellers cannot take the last room together.
+        const held = await getHeldRooms(client, property.adminId, data.checkIn, data.checkOut);
+        const left = roomsLeft(property, held, data.checkIn, data.checkOut);
+        const free = room ? left.rooms[room.id] : left.total;
+        if (data.units > free) {
           await client.query("ROLLBACK");
-          return NextResponse.json({ error: "Those dates are already reserved. Please choose different dates." }, { status: 409 });
+          return NextResponse.json({
+            error: free
+              ? `Only ${free} of these rooms ${free === 1 ? "is" : "are"} free for those dates.`
+              : "These rooms are fully booked for those dates. Choose other dates or another room type.",
+          }, { status: 409 });
         }
         checkIn = data.checkIn;
         checkOut = data.checkOut;
-        nightlyRate = Number(property.price);
-        totalAmount = nightlyRate * data.nights;
+        nightlyRate = room?.price || property.price;
+        totalAmount = stayTotal(nightlyRate, data.nights, data.units);
         currency = property.currency;
         reservationName = property.name;
       } else {
@@ -149,27 +167,28 @@ export async function POST(request) {
         `INSERT INTO travel_reservations (
           id, booking_code, tourist_id, reservation_type, property_id, destination_id,
           check_in, check_out, visit_date, guests, units, nightly_rate, total_amount, currency,
-          status, payment_status, is_test, special_requests
+          status, payment_status, is_test, special_requests, room_type_id, room_name, bed_type
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-          'confirmed', 'not_charged', TRUE, $15
+          'pending', 'not_charged', FALSE, $15, $16, $17, $18
         )
         RETURNING id, booking_code, reservation_type, check_in, check_out, visit_date,
-                  guests, total_amount, currency, status, payment_status, is_test, created_at`,
+                  guests, units, total_amount, currency, status, room_name, bed_type`,
         [
           reservationId, bookingCode, user.id, data.type,
-          property?.id || null, destination?.id || null, checkIn, checkOut, visitDate,
+          property?.adminId || null, destination?.id || null, checkIn, checkOut, visitDate,
           data.guests, data.units, nightlyRate, totalAmount, currency, data.specialRequests,
+          room?.id || null, room?.name || "", bedType,
         ],
       );
       await client.query(
         `INSERT INTO notifications (id, user_id, title, body, href)
-         VALUES ($1, $2, 'Test reservation confirmed', $3, '/workspace')`,
-        [randomUUID(), user.id, `${reservationName} is reserved in test mode. No payment was taken.`],
+         VALUES ($1, $2, 'Booking request sent', $3, '/workspace')`,
+        [randomUUID(), user.id, `Your request ${bookingCode} for ${reservationName} is waiting for an answer.`],
       );
       await client.query(
         `INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, details)
-         VALUES ($1, $2, 'reservation.test_confirmed', 'travel_reservation', $3, $4::jsonb)`,
+         VALUES ($1, $2, 'reservation.requested', 'travel_reservation', $3, $4::jsonb)`,
         [randomUUID(), user.id, reservationId, JSON.stringify({ bookingCode, type: data.type })],
       );
       await client.query("COMMIT");
@@ -188,8 +207,8 @@ export async function POST(request) {
         totalAmount: Number(record.total_amount),
         currency: record.currency,
         status: record.status,
-        paymentStatus: record.payment_status,
-        isTest: record.is_test,
+        roomName: record.room_name,
+        bedType: record.bed_type,
       };
     } catch (error) {
       await client.query("ROLLBACK");
@@ -201,6 +220,6 @@ export async function POST(request) {
     return NextResponse.json({ reservation }, { status: 201 });
   } catch (error) {
     console.error("Travel reservation creation failed:", error.name);
-    return NextResponse.json({ error: "Could not confirm this reservation." }, { status: 503 });
+    return NextResponse.json({ error: "Could not send this booking request." }, { status: 503 });
   }
 }

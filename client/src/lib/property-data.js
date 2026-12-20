@@ -1,5 +1,7 @@
 import { stays as previewStays } from "../data/stays.js";
 import { connectToPostgres, isPostgresConfigured } from "./postgres.js";
+import { roomsLeft, validateRoomTypes } from "./rooms.js";
+import { nightsBetween } from "./travel-reservations.js";
 
 export function serializeProperty(property) {
   const record = property;
@@ -27,6 +29,7 @@ export function serializeProperty(property) {
     amenities: record.amenities || [],
     maxGuests: record.max_guests ?? undefined,
     inventoryUnits: Number(record.inventory_units || 1),
+    roomTypes: record.room_types || [],
     checkInFrom: record.check_in_from || "",
     checkOutBy: record.check_out_by || "",
     cancellationPolicy: record.cancellation_policy || "",
@@ -37,15 +40,39 @@ export function serializeProperty(property) {
   };
 }
 
-export async function getPublicStays() {
+/** The admin's view, which also names the officer in charge. Never send this to public pages. */
+export function serializeAdminProperty(record) {
+  return { ...serializeProperty(record), managerId: record.manager_id ? String(record.manager_id) : "" };
+}
+
+/** Stays that hold a room in the period. A waiting request holds its room until it is answered. */
+export async function getHeldRooms(database, propertyId, checkIn, checkOut) {
+  const { rows } = await database.query(
+    `SELECT id, property_id, room_type_id, check_in, check_out, units FROM travel_reservations
+     WHERE status IN ('pending', 'confirmed') AND check_in < $2::date AND check_out > $1::date
+       AND ($3::uuid IS NULL OR property_id = $3)`,
+    [checkIn, checkOut, propertyId],
+  );
+  return rows.map((row) => ({
+    id: row.id, propertyId: row.property_id, roomTypeId: row.room_type_id,
+    checkIn: row.check_in, checkOut: row.check_out, units: Number(row.units),
+  }));
+}
+
+/** With valid dates, each stay also says how many of its rooms are still free. */
+export async function getPublicStays({ checkIn = "", checkOut = "" } = {}) {
   if (!isPostgresConfigured()) return previewStays;
 
   const pool = await connectToPostgres();
-  const { rows } = await pool.query(
-    "SELECT * FROM properties WHERE status = $1 ORDER BY featured DESC, name ASC",
-    ["published"],
-  );
-  return rows.map(serializeProperty);
+  const { rows } = await pool.query("SELECT * FROM properties WHERE status = 'published' ORDER BY featured DESC, name ASC");
+  const properties = rows.map(serializeProperty);
+  if (!nightsBetween(checkIn, checkOut)) return properties;
+
+  const held = await getHeldRooms(pool, null, checkIn, checkOut);
+  return properties.map((property) => ({
+    ...property,
+    availableUnits: roomsLeft(property, held.filter((stay) => stay.propertyId === property.adminId), checkIn, checkOut).total,
+  }));
 }
 
 export async function getPublicStayBySlug(slug) {
@@ -74,7 +101,7 @@ export function validatePropertyInput(input) {
   const location = typeof input.location === "string" ? input.location.trim() : "";
   const city = typeof input.city === "string" ? input.city.trim() : "";
   const description = typeof input.description === "string" ? input.description.trim() : "";
-  const categories = ["Beach stays", "Boutique hotels", "Island escapes", "Nature stays", "Guest houses", "Apartments"];
+  const categories = ["Hotels", "Beach stays", "Boutique hotels", "Island escapes", "Nature stays", "Guest houses", "Apartments"];
 
   if (name.length < 2 || name.length > 100) return { error: "Property name must be 2–100 characters." };
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 90) {
@@ -87,7 +114,15 @@ export function validatePropertyInput(input) {
     return { error: "Description must be 20–3,000 characters." };
   }
 
-  const price = Number(input.price);
+  const { data: roomTypes, error: roomError } = validateRoomTypes(input.roomTypes);
+  if (roomError) return { error: roomError };
+  // With room types entered, the property's own price, capacity and room count come from them.
+  const fromRooms = roomTypes.length > 0;
+
+  const managerId = typeof input.managerId === "string" ? input.managerId : "";
+  if (managerId && !/^[0-9a-f-]{36}$/i.test(managerId)) return { error: "Choose a valid officer in charge." };
+
+  const price = fromRooms ? Math.min(...roomTypes.map((room) => room.price)) : Number(input.price);
   if (!Number.isFinite(price) || price < 0 || price > 1000000000) {
     return { error: "Enter a valid nightly price." };
   }
@@ -133,13 +168,13 @@ export function validatePropertyInput(input) {
     return { error: "Add up to 40 amenities, each no longer than 60 characters." };
   }
 
-  const maxGuests = input.maxGuests === "" || input.maxGuests === null || input.maxGuests === undefined
+  const maxGuests = fromRooms ? Math.max(...roomTypes.map((room) => room.maxGuests)) : input.maxGuests === "" || input.maxGuests === null || input.maxGuests === undefined
     ? null
     : Number(input.maxGuests);
   if (maxGuests !== null && (!Number.isInteger(maxGuests) || maxGuests < 1 || maxGuests > 100)) {
     return { error: "Maximum guests must be a whole number between 1 and 100." };
   }
-  const inventoryUnits = input.inventoryUnits === "" || input.inventoryUnits === null || input.inventoryUnits === undefined
+  const inventoryUnits = fromRooms ? roomTypes.reduce((total, room) => total + room.units, 0) : input.inventoryUnits === "" || input.inventoryUnits === null || input.inventoryUnits === undefined
     ? 1
     : Number(input.inventoryUnits);
   if (!Number.isInteger(inventoryUnits) || inventoryUnits < 1 || inventoryUnits > 100) {
@@ -184,6 +219,8 @@ export function validatePropertyInput(input) {
       amenities,
       maxGuests,
       inventoryUnits,
+      roomTypes,
+      managerId: managerId || null,
       checkInFrom,
       checkOutBy,
       cancellationPolicy,
@@ -208,7 +245,7 @@ function isAllowedImageUrl(value) {
   try {
     const url = new URL(value, "http://tour-salone.local");
     if (url.origin === "http://tour-salone.local") {
-      return /^\/api\/property-photos\/[0-9a-f-]{36}\.(?:jpg|png|webp|gif)$/i.test(url.pathname)
+      return /^\/(?:api\/property-photos\/[0-9a-f-]{36}\.(?:jpg|png|webp|gif)|places\/[a-z0-9-]+\.webp)$/i.test(url.pathname)
         && !url.search
         && !url.hash;
     }

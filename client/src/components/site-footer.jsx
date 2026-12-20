@@ -19,17 +19,18 @@ export default function SiteFooter() {
             </span>
             <span className="brand-copy">
               <strong>tour salone</strong>
-              <small>FIND YOUR SIERRA LEONE</small>
+              <small>Find your Sierra Leone</small>
             </span>
           </Link>
           <p>For the roads less travelled, the stories worth sharing, and the places that stay with you.</p>
         </div>
         <div className="footer-links">
           <span className="footer-label">Discover</span>
-          <Link href="/hotels">Places to stay</Link>
+          <Link href="/beaches">Beaches</Link>
+          <Link href="/hotels">Hotels</Link>
+          <Link href="/islands">Islands</Link>
           <Link href="/attractions">Things to do</Link>
-          <Link href="/hotels?destination=Freetown">Explore Freetown</Link>
-          <Link href="/admin/login">Manage property listings</Link>
+          <Link href="/photo-credits">Photo credits</Link>
         </div>
         <div className="footer-note">
           <span className="footer-label">A little more Salone</span>

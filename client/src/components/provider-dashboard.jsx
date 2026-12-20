@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Banknote,
+  BedDouble,
   CalendarDays,
   Check,
   Clock3,
@@ -16,6 +17,8 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { USER_ROLES } from "../lib/access-control";
+import BookingRequests from "./booking-requests";
 import DashboardPhotoUpload from "./dashboard-photo-upload";
 import TmsDashboardShell from "./tms-dashboard-shell";
 
@@ -260,19 +263,21 @@ export default function ProviderDashboard({ user }) {
     }
   }
 
+  const isHotelOfficer = user.role === USER_ROLES.accommodationManager;
   const navigation = [
     { id: "overview", label: "Overview", href: "#overview", icon: Compass },
+    ...(isHotelOfficer ? [{ id: "booking-requests", label: "Room bookings", href: "#booking-requests", icon: BedDouble }] : []),
     { id: "packages", label: "Packages", href: "#packages", icon: PackageOpen },
-    { id: "bookings", label: "Bookings", href: "#bookings", icon: CalendarDays, count: overview?.metrics.pending_bookings },
+    { id: "bookings", label: isHotelOfficer ? "Tour bookings" : "Bookings", href: "#bookings", icon: CalendarDays, count: overview?.metrics.pending_bookings },
     { id: "calendar", label: "Tour calendar", href: "#calendar", icon: Clock3 },
     { id: "reviews", label: "Customer reviews", href: "#reviews", icon: MessageSquareText },
   ];
 
   if (loading) return <div className="tms-loading"><span className="admin-spinner" /> Loading provider workspace…</div>;
-  if (!overview) return <div className="tms-loading"><p className="tms-inline-error" role="alert">{error || "Could not load provider data."} <a href="/account">Sign in again</a></p></div>;
+  if (!overview) return <div className="tms-loading"><p className="tms-inline-error" role="alert">{error || "Could not load provider data."} <a href="/login">Sign in again</a></p></div>;
 
   return (
-    <TmsDashboardShell active="overview" eyebrow="SERVICE PROVIDER · OPERATIONS" navigation={navigation} title="Provider dashboard" user={user}>
+    <TmsDashboardShell active="overview" navigation={navigation} title="Provider dashboard" user={user}>
       {error && <p className="tms-inline-error" role="alert">{error}</p>}
       {notice && <p className="tms-inline-success" role="status"><Check size={15} />{notice}</p>}
 
@@ -285,8 +290,14 @@ export default function ProviderDashboard({ user }) {
         <article className="tms-stat-card"><span className="tms-stat-icon amber"><Banknote size={18} /></span><span>Paid revenue</span><strong>{overview?.revenueByCurrency?.length ? overview.revenueByCurrency.map((entry) => `${entry.currency} ${entry.amount.toLocaleString("en-SL")}`).join(" · ") : "0"}</strong><small>Tracked separately by currency</small></article>
       </section>
 
+      {isHotelOfficer && <BookingRequests
+        description="Requests for the properties you are in charge of. Each one holds its room until you answer."
+        emptyText="No requests are waiting. New ones appear here once the administrator has put you in charge of a property."
+        title="Room bookings"
+      />}
+
       <section className="tms-panel tms-section-panel" id="packages">
-        <div className="tms-panel-heading"><div><span className="tms-eyebrow">YOUR EXPERIENCES</span><h2>Manage tour packages</h2><p>Create packages for published destinations and choose when they go live.</p></div><button className="tms-primary-button" onClick={() => openEditor()} type="button"><Plus size={16} /> Add package</button></div>
+        <div className="tms-panel-heading"><div><h2>Manage tour packages</h2><p>Create packages for published destinations and choose when they go live.</p></div><button className="tms-primary-button" onClick={() => openEditor()} type="button"><Plus size={16} /> Add package</button></div>
         <div className="tms-package-grid">
           {packages.map((item) => (
             <article className="tms-package-card" key={item.id}>
@@ -304,7 +315,7 @@ export default function ProviderDashboard({ user }) {
       </section>
 
       <section className="tms-panel tms-section-panel" id="bookings">
-        <div className="tms-panel-heading"><div><span className="tms-eyebrow">GUEST MANAGEMENT</span><h2>Recent bookings</h2><p>Confirm requests, collect payments offline and record completed visits.</p></div><span className="tms-panel-chip">{overview?.metrics.pending_bookings ?? 0} pending</span></div>
+        <div className="tms-panel-heading"><div><h2>{isHotelOfficer ? "Recent tour bookings" : "Recent bookings"}</h2><p>Confirm requests, collect payments offline and record completed visits.</p></div><span className="tms-panel-chip">{overview?.metrics.pending_bookings ?? 0} pending</span></div>
         <div className="tms-booking-list">
           {(overview?.bookings || []).map((booking) => (
             <article className="tms-booking-row" key={booking.id}>
@@ -325,13 +336,13 @@ export default function ProviderDashboard({ user }) {
 
       <div className="tms-two-column">
         <section className="tms-panel tms-section-panel" id="calendar">
-          <div className="tms-panel-heading"><div><span className="tms-eyebrow">SCHEDULE</span><h2>Upcoming tours</h2><p>Confirmed departures and guest counts.</p></div><CalendarDays size={18} /></div>
+          <div className="tms-panel-heading"><div><h2>Upcoming tours</h2><p>Confirmed departures and guest counts.</p></div><CalendarDays size={18} /></div>
           <div className="tms-schedule-list">{upcoming.map((booking) => <div className="tms-schedule-row" key={booking.id}><span className="tms-schedule-date">{dateLabel(booking.tourDate)}</span><span><strong>{booking.packageTitle}</strong><small>{booking.destinationName} · {booking.touristName} · {booking.participants} guests</small></span><span className="tms-status confirmed">Confirmed</span></div>)}
             {!upcoming.length && <p className="tms-empty-message">Confirmed future tours will appear on your schedule.</p>}
           </div>
         </section>
         <section className="tms-panel tms-section-panel" id="reviews">
-          <div className="tms-panel-heading"><div><span className="tms-eyebrow">GUEST FEEDBACK</span><h2>Customer reviews</h2><p>Feedback from completed experiences.</p></div><MessageSquareText size={18} /></div>
+          <div className="tms-panel-heading"><div><h2>Customer reviews</h2><p>Feedback from completed experiences.</p></div><MessageSquareText size={18} /></div>
           <div className="tms-review-list">{(overview?.reviews || []).map((review) => <article className="tms-review-row" key={review.id}><div><strong>{review.tourist_name}</strong><small>{review.package_title} · {dateLabel(review.created_at)}</small></div><span className="tms-stars"><Star size={14} fill="currentColor" /> {review.rating}/5</span><p>{review.comment || "No written comment."}</p></article>)}
             {!overview?.reviews?.length && <p className="tms-empty-message">Reviews appear after a completed tour is rated by a traveller.</p>}
           </div>
@@ -341,7 +352,7 @@ export default function ProviderDashboard({ user }) {
       {editorOpen && (
         <div className="tms-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorOpen(false); }}>
           <section aria-labelledby="package-editor-title" aria-modal="true" className="tms-modal" role="dialog">
-            <div className="tms-modal-header"><div><span className="tms-eyebrow">{editingId ? "PACKAGE DETAILS" : "NEW EXPERIENCE"}</span><h2 id="package-editor-title">{editingId ? "Edit package" : "Create a tour package"}</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setEditorOpen(false)} type="button"><X size={18} /></button></div>
+            <div className="tms-modal-header"><div><h2 id="package-editor-title">{editingId ? "Edit package" : "Create a tour package"}</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setEditorOpen(false)} type="button"><X size={18} /></button></div>
             <form className="tms-form-grid" onSubmit={savePackage}>
               <label>Destination<select onChange={(event) => updateField("destinationId", event.target.value)} required value={form.destinationId}><option value="">Select a published destination</option>{destinations.filter((destination) => destination.status === "published").map((destination) => <option key={destination.id} value={destination.id}>{destination.name} · {destination.district}</option>)}</select></label>
               <label>Package title<input maxLength={140} onChange={(event) => updateField("title", event.target.value)} required value={form.title} /></label>
@@ -365,7 +376,7 @@ export default function ProviderDashboard({ user }) {
       {paymentBooking && (
         <div className="tms-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setPaymentBooking(null); }}>
           <section aria-labelledby="payment-title" aria-modal="true" className="tms-modal tms-small-modal" role="dialog">
-            <div className="tms-modal-header"><div><span className="tms-eyebrow">OFFLINE PAYMENT LEDGER</span><h2 id="payment-title">Record payment</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setPaymentBooking(null)} type="button"><X size={18} /></button></div>
+            <div className="tms-modal-header"><div><h2 id="payment-title">Record payment</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setPaymentBooking(null)} type="button"><X size={18} /></button></div>
             <p className="tms-modal-copy">Record a payment you have received outside Tour Salone. This does not process a charge.</p>
             <form className="tms-form-grid" onSubmit={recordPayment}>
               <label>Method<select onChange={(event) => setPaymentMethod(event.target.value)} value={paymentMethod}><option value="mobile_money">Mobile money</option><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="other">Other</option></select></label>
@@ -379,7 +390,7 @@ export default function ProviderDashboard({ user }) {
       {checkinBooking && (
         <div className="tms-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setCheckinBooking(null); }}>
           <section aria-labelledby="checkin-title" aria-modal="true" className="tms-modal tms-small-modal" role="dialog">
-            <div className="tms-modal-header"><div><span className="tms-eyebrow">TOURIST VISIT REPORT</span><h2 id="checkin-title">Record completed visit</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setCheckinBooking(null)} type="button"><X size={18} /></button></div>
+            <div className="tms-modal-header"><div><h2 id="checkin-title">Record completed visit</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setCheckinBooking(null)} type="button"><X size={18} /></button></div>
             <p className="tms-modal-copy">Confirm visitor origin at check-in. This entry contributes to the national tourism statistics.</p>
             <form className="tms-form-grid" onSubmit={recordCheckin}>
               <label className="tms-form-wide">Visitor origin<select onChange={(event) => setVisitorOrigin(event.target.value)} value={visitorOrigin}><option value="domestic">Domestic visitor</option><option value="international">International visitor</option></select></label>

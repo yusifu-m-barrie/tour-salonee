@@ -6,22 +6,20 @@ import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   BedDouble,
-  CarFront,
   CircleHelp,
   Compass,
-  MapPin,
   Menu,
-  Plane,
   Ticket,
+  TreePalm,
+  Waves,
   X,
 } from "lucide-react";
 
 const links = [
-  { href: "/hotels", label: "Stays", icon: BedDouble },
-  { href: "/travel/flights", label: "Flights", icon: Plane },
-  { href: "/travel/car-rental", label: "Car rental", icon: CarFront },
+  { href: "/beaches", label: "Beaches", icon: Waves },
+  { href: "/hotels", label: "Hotels", icon: BedDouble },
+  { href: "/islands", label: "Islands", icon: TreePalm },
   { href: "/attractions", label: "Things to do", icon: Ticket },
-  { href: "/travel/airport-transfers", label: "Airport transfers", icon: MapPin },
 ];
 
 export default function SiteHeader() {
@@ -41,7 +39,7 @@ export default function SiteHeader() {
           </span>
           <span className="brand-copy">
             <strong>tour salone</strong>
-            <small>FIND YOUR SIERRA LEONE</small>
+            <small>Find your Sierra Leone</small>
           </span>
         </Link>
 
@@ -61,21 +59,17 @@ export default function SiteHeader() {
             <span>Sierra Leone · SLE</span>
           </span>
           <Link className="header-help" href="/help"><CircleHelp size={17} /> Help</Link>
-          <Link className="header-property-link" href="/admin/login">List your property <ArrowUpRight size={14} /></Link>
-          <Link className="header-account-link" href="/account?mode=register">Register</Link>
-          <Link className="header-account-link" href="/account?mode=signin">Sign in</Link>
+          <Link className="header-property-link" href="/help#add-your-business">List your property <ArrowUpRight size={14} /></Link>
+          <Link className="header-account-link" href="/register">Register</Link>
+          <Link className="header-account-link" href="/login">Sign in</Link>
         </div>
       </div>
 
       <div className={`header-bottom${menuOpen ? " is-open" : ""}`}>
-        <nav aria-label="Travel services" className="main-nav page-width">
+        <nav aria-label="Main" className="main-nav page-width">
           {links.map((link) => {
             const Icon = link.icon;
-            const isActive = link.href === "/hotels"
-              ? pathname.startsWith("/hotels")
-              : link.href === "/attractions"
-                ? pathname.startsWith("/attractions")
-                : pathname.startsWith(link.href);
+            const isActive = pathname.startsWith(link.href);
 
             return (
               <Link
@@ -92,9 +86,9 @@ export default function SiteHeader() {
           })}
           <div className="header-mobile-utilities">
             <Link href="/help" onClick={() => setMenuOpen(false)}><CircleHelp size={15} /> Help</Link>
-            <Link href="/admin/login" onClick={() => setMenuOpen(false)}>List your property</Link>
-            <Link href="/account?mode=register" onClick={() => setMenuOpen(false)}>Register</Link>
-            <Link href="/account?mode=signin" onClick={() => setMenuOpen(false)}>Sign in</Link>
+            <Link href="/help#add-your-business" onClick={() => setMenuOpen(false)}>List your property</Link>
+            <Link href="/register" onClick={() => setMenuOpen(false)}>Register</Link>
+            <Link href="/login" onClick={() => setMenuOpen(false)}>Sign in</Link>
           </div>
           <Link className="nav-cta" href="/hotels" onClick={() => setMenuOpen(false)}>
             Explore Sierra Leone <ArrowUpRight size={15} />

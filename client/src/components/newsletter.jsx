@@ -16,7 +16,6 @@ export default function Newsletter() {
   return (
     <section aria-labelledby="newsletter-title" className="newsletter">
       <div>
-        <span className="eyebrow eyebrow-light">A little Salone in your inbox</span>
         <h2 id="newsletter-title">Good places.<br />Good stories.</h2>
         <p>Get thoughtful travel notes and new corners of Sierra Leone to explore.</p>
       </div>
@@ -36,7 +35,7 @@ export default function Newsletter() {
         </button>
         <span aria-live="polite" className="newsletter-message">{message}</span>
       </form>
-      <div aria-hidden="true" className="newsletter-stamp">SALONE<br /><span>WEST AFRICA</span></div>
+      <div aria-hidden="true" className="newsletter-stamp">Salone</div>
     </section>
   );
 }

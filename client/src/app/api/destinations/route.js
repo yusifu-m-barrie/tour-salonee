@@ -54,12 +54,12 @@ export async function POST(request) {
     if (error) return NextResponse.json({ error }, { status: 400 });
     const pool = await connectToPostgres();
     const { rows } = await pool.query(
-      `INSERT INTO destinations (id, name, slug, district, description, image_url, images, status, featured, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10)
+      `INSERT INTO destinations (id, name, slug, district, description, image_url, images, status, featured, created_by, category)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11)
        RETURNING *, 0::int AS visits`,
       [
         randomUUID(), data.name, data.slug, data.district, data.description,
-        data.imageUrl, JSON.stringify(data.images), data.status, data.featured, user.id,
+        data.imageUrl, JSON.stringify(data.images), data.status, data.featured, user.id, data.category,
       ],
     );
     await pool.query(

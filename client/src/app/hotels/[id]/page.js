@@ -1,10 +1,13 @@
+import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, Check, MapPin, Star } from "lucide-react";
 import PropertyReservationForm from "../../../components/property-reservation-form";
+import PhotoCredit from "../../../components/photo-credit";
 import FavoriteButton from "../../../components/favorite-button";
 import { formatPrice } from "../../../data/format-price";
+import { getViewer } from "../../../lib/admin-auth";
 import { getPublicStayBySlug, propertyDatabaseIsConfigured } from "../../../lib/property-data";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +34,9 @@ export default async function StayDetailsPage({ params, searchParams }) {
   const query = await searchParams;
   const stay = await getPublicStayBySlug(id);
   if (!stay) notFound();
+  const viewer = propertyDatabaseIsConfigured ? await getViewer(await cookies()) : "guest";
+  const text = (key) => (typeof query?.[key] === "string" ? query[key] : "");
+  const count = (key, fallback) => (Number.isInteger(Number(text(key))) && Number(text(key)) > 0 ? Math.min(Number(text(key)), 100) : fallback);
   const photos = stay.images?.length
     ? stay.images
     : [{ url: stay.image, alt: stay.imageAlt || stay.name }];
@@ -49,7 +55,6 @@ export default async function StayDetailsPage({ params, searchParams }) {
       <div className="detail-heading">
         <div>
           <div className="detail-type-line">
-            <span className="eyebrow">{stay.category.toUpperCase()}</span>
             {stay.featured && <span className="featured-property">Featured local stay</span>}
           </div>
           <h1>{stay.name}</h1>
@@ -94,21 +99,18 @@ export default async function StayDetailsPage({ params, searchParams }) {
             ))}
           </div>
         )}
-        <span className="gallery-caption">
-          {propertyDatabaseIsConfigured ? "A FEEL FOR THE PLACE · PROPERTY PHOTOS" : "ILLUSTRATIVE PREVIEW PHOTOS"}
-        </span>
       </div>
+      {photos[0].url.startsWith("/places/") && <p className="gallery-note">{photos[0].alt}. <PhotoCredit url={photos[0].url} /></p>}
 
       <div className="detail-highlights">
         <div><Star fill="currentColor" size={16} /><span><strong>{typeof stay.rating === "number" ? stay.rating.toFixed(1) : "New listing"}</strong><small>{stay.reviews || 0} guest reviews</small></span></div>
-        <div><MapPin size={17} /><span><strong>{stay.city}</strong><small>Western Area, Sierra Leone</small></span></div>
+        <div><MapPin size={17} /><span><strong>{stay.city}</strong><small>Sierra Leone</small></span></div>
         <div><Check size={17} /><span><strong>{stay.category}</strong><small>Find a stay that suits your trip</small></span></div>
       </div>
 
       <div className="detail-content">
         <div className="detail-description">
-          <span className="eyebrow">ABOUT THIS STAY</span>
-          <h2>Make room for<br /><em>the good parts.</em></h2>
+          <h2>Make room for<br />the good parts.</h2>
           <p>{stay.description}</p>
           <section aria-label="What this place offers" className="detail-amenities">
             <h3>What this place offers</h3>
@@ -129,38 +131,29 @@ export default async function StayDetailsPage({ params, searchParams }) {
               </dl>
             </section>
           )}
-          <div className="preview-notice detail-notice">
-            {propertyDatabaseIsConfigured
-              ? "Property content is managed in the Tour Salone admin dashboard. Test reservations use the listed nightly rate and never collect payment."
-              : "This is an illustrative stay preview. Connect PostgreSQL and publish verified property content through the admin dashboard."}
-          </div>
+          {!propertyDatabaseIsConfigured && <div className="preview-notice detail-notice">
+            This is an illustrative stay preview. Connect PostgreSQL and publish verified property content through the admin dashboard.
+          </div>}
         </div>
-        <aside className="detail-booking-card">
-          <span className="eyebrow">A STARTING POINT</span>
+        <aside className="detail-booking-card" id="book">
           <h2>Book your stay.</h2>
-          <div className="detail-price"><strong>{formatPrice(stay.price, stay.currency)}</strong><span> / night</span></div>
-          <p>Choose your dates and guest count to check availability and reserve this stay.</p>
+          <div className="detail-price">{stay.roomTypes?.length > 1 && <span>From </span>}<strong>{formatPrice(stay.price, stay.currency)}</strong>{stay.price > 0 && <span> / night</span>}</div>
+          {stay.price > 0 ? (
           <PropertyReservationForm
             enabled={propertyDatabaseIsConfigured && Boolean(stay.adminId)}
-            initialCheckIn={typeof query?.checkIn === "string" ? query.checkIn : ""}
-            initialCheckOut={typeof query?.checkOut === "string" ? query.checkOut : ""}
-            initialGuests={Number.isInteger(Number(query?.guests)) && Number(query?.guests) > 0 ? Math.min(Number(query.guests), 100) : 2}
-            initialRooms={Number.isInteger(Number(query?.rooms)) && Number(query?.rooms) > 0 ? Math.min(Number(query.rooms), 100) : 1}
+            initial={{ checkIn: text("checkIn"), checkOut: text("checkOut"), guests: count("guests", 2), rooms: count("rooms", 1), room: text("room"), notes: text("notes").slice(0, 500) }}
             stay={stay}
+            viewer={viewer}
           />
-          <div className="booking-assurance">
-            <span><Check size={15} /> Availability checked when booking</span>
-            <span><Check size={15} /> No payment collected in test mode</span>
-          </div>
+          ) : <p>This hotel has not confirmed its rate with Tour Salone, so it cannot be booked here yet. Please contact the hotel directly.</p>}
         </aside>
       </div>
 
       <section className="detail-area-card">
         <div className="detail-area-mark"><MapPin size={20} /></div>
         <div>
-          <span className="eyebrow">EXPLORE THE NEIGHBOURHOOD</span>
-          <h2>See more of <em>{stay.city}.</em></h2>
-          <p>Browse other example stays around this destination and discover what else is nearby.</p>
+          <h2>See more of {stay.city}.</h2>
+          <p>Browse other stays in the area and discover what else is nearby.</p>
         </div>
         <Link className="button button-light" href={`/hotels?destination=${encodeURIComponent(stay.city)}`}>
           Explore {stay.city} <ArrowUpRight size={16} />
@@ -169,8 +162,7 @@ export default async function StayDetailsPage({ params, searchParams }) {
 
       <section className="nearby-section">
         <div>
-          <span className="eyebrow">KEEP EXPLORING</span>
-          <h2>More around <em>{stay.city}.</em></h2>
+          <h2>More around {stay.city}.</h2>
         </div>
         <Link className="text-link" href={`/hotels?destination=${encodeURIComponent(stay.city)}`}>
           Browse nearby stays <ArrowUpRight size={16} />

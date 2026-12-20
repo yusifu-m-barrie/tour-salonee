@@ -52,6 +52,13 @@ export async function getAdminFromRequest(request) {
   };
 }
 
+/** Tells a public page whether to offer booking, sign-in, or neither. */
+export async function getViewer(cookies) {
+  const user = await getUserFromRequest({ cookies });
+  if (!user || user.status !== "active") return "guest";
+  return user.role === USER_ROLES.tourist ? "traveller" : "staff";
+}
+
 export async function getUserFromRequest(request) {
   const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) return null;

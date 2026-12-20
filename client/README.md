@@ -37,31 +37,41 @@ with `npm run build`, then serve it with `npm start`.
    its absolute path.
 4. Start the website and open [http://localhost:3000/admin/setup](http://localhost:3000/admin/setup).
    Create the first owner account with the setup key. Initial setup is one-time.
-5. Sign in at [http://localhost:3000/admin/login](http://localhost:3000/admin/login).
-   The tourism authority workspace can review provider applications. The owner
-   can invite internal staff; each invitation is single-use and expires after
-   72 hours. From the staff access panel, the owner can edit or revoke pending
+5. Sign in at [http://localhost:3000/login](http://localhost:3000/login).
+   The owner adds every account except travellers: open **Users** in the
+   administrator dashboard and choose **Add user**. The person signs in with the
+   temporary password and is asked to change it. The owner can also send an
+   invite link, which is single-use and expires after 72 hours. From the same panel, the owner can edit or revoke pending
    invitations, edit accepted staff details and roles, or remove access by
    suspending an account and revoking its active sessions. Staff history is
    retained; editing an invitation refreshes its link and invalidates the old one.
-6. Travellers can register and sign in at [http://localhost:3000/account](http://localhost:3000/account).
-   Tourism operators, guides, accommodation managers and transport providers
-   can apply there; applications remain pending until an authority administrator
-   approves or rejects them. Public registration cannot create staff accounts.
+6. Travellers can register at [http://localhost:3000/register](http://localhost:3000/register) and sign in at `/login`.
+   Public registration creates traveller accounts only. Applications sent by
+   businesses before this rule can still be approved or rejected in the
+   dashboards.
 7. The owner manages stays, users and staff access from the administrator
-   dashboard. Authority administrators use `/authority` to review providers,
+   dashboard. Authority administrators use `/authority` to
    publish destinations and issue tourism announcements.
-8. Approved providers manage tour packages, respond to booking requests,
+8. Providers manage tour packages, respond to booking requests,
    record offline payments and check in completed visits from `/workspace`.
    Travellers use `/workspace` to manage their profile, bookings, saved items,
    payment history, reviews and notifications.
 
-Travellers can reserve published properties or published destination visits
-after signing in or creating a traveller account. These reservations run in
-test mode: availability is checked and the booking is confirmed, but no
-payment is collected. Property reservations use the listed nightly rate as an
-estimate and reserve the configured room/unit inventory. Travellers can view
-or cancel reservations from their workspace.
+Anyone can browse hotels and places. Booking needs a traveller account: the
+form sends visitors to sign in or register and brings them back with their
+choices kept. For a hotel, the traveller chooses the check-in date, number of
+nights, room type (with its bed), number of rooms and guests. Each booking
+starts as `pending` and is then accepted or rejected:
+
+- the owner and authority administrators can answer any booking, including tours;
+- an accommodation manager answers bookings for the properties they are put in
+  charge of (the "Officer in charge" field in the property editor);
+- a destination manager answers destination visits.
+
+A pending or accepted stay holds its rooms, so a room type cannot be booked
+twice for the same night. Rejecting or cancelling frees it. Room types are
+entered in the property editor; a property with a price but no room types asks
+for a single, double or twin bed instead. No payment is collected online.
 
 The repository's `.vscode/mcp.json` configures the Neon MCP server with OAuth,
 scoped to the Neon project above and enabling branch, schema and query tools.
@@ -72,6 +82,15 @@ connection is separate from the app's `DATABASE_URL`.
 If the app is deployed at a non-local URL, optionally set `APP_BASE_URL` to
 the public origin so generated administrator invitations use that domain.
 
+## Places and hotels
+
+Run `npm run seed:places` to add real beaches, islands, parks, museums and
+hotels from `src/data/places.js`. It can be run again safely: records that
+already exist are left alone, so dashboard edits are kept. Hotels are added
+without a nightly rate and show "Rate on request" until the owner sets one.
+Photos are in `public/places`, with authors and licences in
+`src/data/photo-credits.js` and on the `/photo-credits` page.
+
 When PostgreSQL is not configured, the public site shows clearly labelled
 illustrative content from `src/data/stays.js`. Add verified stays through the
 administrator dashboard and destinations through the authority workspace.
@@ -81,9 +100,9 @@ Provider check-ins are used for destination and visitor-origin statistics.
 
 ## Travel navigation
 
-The site includes localized planning guides for flights, car hire and airport
-transfers, plus the stays and attractions pages. These are informational
-guides, not live transport search or booking services. Traveller and provider
+The main menu has Beaches, Hotels, Islands and Things to do. Each place has its
+own page at `/places/[slug]` with photos and a visit reservation form.
+Traveller and provider
 accounts share PostgreSQL identity and secure sessions with the staff
 workspace; public signup cannot assign administrative roles.
 
@@ -94,7 +113,9 @@ Run the focused checks with `npm test` and create an optimized build with
 
 - `src/app/` — Next.js pages, layout, API routes and global styles
 - `src/components/` — public navigation, role dashboards and management screens
-- `src/data/stays.js` — preview stays, destinations and experiences
+- `src/data/stays.js` — preview stays used without a database
+- `src/data/places.js` — real places and hotels copied in by `npm run seed:places`
+- `src/lib/search.js` — search and filter rules for stays and places
 - `src/lib/postgres.js` — PostgreSQL pool and application schema
 - `src/lib/admin-auth.js` — shared user sessions, cookie and access helpers
 - `src/lib/access-control.js` — account roles and invitation/application role lists
