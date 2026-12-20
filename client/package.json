@@ -7,7 +7,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test"
+    "test": "node --test",
+    "seed:demo": "node --env-file=.env.local scripts/seed-demo-accounts.mjs",
+    "seed:places": "node --env-file=.env.local scripts/seed-places.mjs"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -29,7 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ROLE_LABELS, STAFF_INVITATION_ROLES, STAFF_MANAGEMENT_ROLES, USER_ROLES } from "../lib/access-control";
+import { PROVIDER_APPLICATION_ROLES, ROLE_LABELS, STAFF_MANAGEMENT_ROLES, USER_ROLES } from "../lib/access-control";
 import { DashboardThemeToggle, useDashboardTheme } from "./dashboard-theme";
 
 const blankProperty = {
@@ -37,7 +37,7 @@ const blankProperty = {
   slug: "",
   location: "",
   city: "",
-  category: "Boutique hotels",
+  category: "Hotels",
   description: "",
   price: "",
   currency: "SLE",
@@ -58,7 +58,14 @@ const blankProperty = {
   status: "draft",
 };
 
-const categories = ["Beach stays", "Boutique hotels", "Island escapes", "Nature stays", "Guest houses", "Apartments"];
+const blankUser = { name: "", email: "", role: USER_ROLES.tourOperator, organizationName: "", phone: "", password: "" };
+
+function temporaryPassword() {
+  const letters = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  return Array.from(crypto.getRandomValues(new Uint32Array(14)), (value) => letters[value % letters.length]).join("");
+}
+
+const categories = ["Hotels", "Beach stays", "Boutique hotels", "Island escapes", "Nature stays", "Guest houses", "Apartments"];
 const amenityOptions = [
   "Wi-Fi", "Breakfast", "Restaurant", "Swimming pool", "Free parking", "Air conditioning",
   "Airport shuttle", "Sea view", "Bar", "Laundry", "Family rooms", "24-hour front desk",
@@ -143,6 +150,8 @@ function activityLabel(action) {
     "account.registered": "Account registered",
     "provider.application_approved": "Provider application approved",
     "provider.application_rejected": "Provider application rejected",
+    "account.password_changed": "Password changed",
+    "staff.created": "User added",
     "staff.deactivated": "Staff access removed",
     "staff.invitation_revoked": "Staff invitation revoked",
     "staff.invitation_updated": "Staff invitation updated",
@@ -190,6 +199,8 @@ export default function AdminDashboard() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState(USER_ROLES.authorityAdmin);
   const [createdInvite, setCreatedInvite] = useState("");
+  const [userForm, setUserForm] = useState(null);
+  const [createdUser, setCreatedUser] = useState(null);
   const [staffEditorOpen, setStaffEditorOpen] = useState(false);
   const [editingStaffId, setEditingStaffId] = useState("");
   const [staffForm, setStaffForm] = useState({ name: "", email: "", role: USER_ROLES.accommodationManager });
@@ -201,7 +212,7 @@ export default function AdminDashboard() {
     const response = await fetch(url, { cache: "no-store", ...options });
     const result = await response.json();
     if (!response.ok) {
-      if (response.status === 401) router.replace("/admin/login");
+      if (response.status === 401) router.replace("/login");
       throw new Error(result.error || "The admin request failed.");
     }
     return result;
@@ -460,6 +471,33 @@ export default function AdminDashboard() {
     }
   }
 
+  function openUserForm() {
+    setError("");
+    setCreatedUser(null);
+    setUserForm({ ...blankUser, password: temporaryPassword() });
+  }
+
+  async function addUser(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const result = await request("/api/admin/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(userForm),
+      });
+      setStaff((current) => [result.staff, ...current]);
+      setInvitations((current) => current.filter((invite) => invite.acceptedAt || invite.email !== result.staff.email));
+      setCreatedUser({ ...result.staff, password: userForm.password });
+      setNotice(`${result.staff.name} was added as ${result.staff.roleLabel.toLowerCase()}.`);
+    } catch (requestError) {
+      setError(requestError.message || "Could not add this user.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function revokeInvitation(invitation) {
     if (!window.confirm(`Revoke the pending invitation for ${invitation.email}? Its link will stop working.`)) return;
     setBusy(true);
@@ -547,7 +585,7 @@ export default function AdminDashboard() {
     setError("");
     try {
       await request("/api/admin/session", { method: "DELETE" });
-      router.replace("/admin/login");
+      router.replace("/login");
       router.refresh();
     } catch (requestError) {
       setError(requestError.message || "Could not sign out.");
@@ -564,7 +602,7 @@ export default function AdminDashboard() {
   }
 
   if (loading) {
-    return <div className="admin-loading"><span className="admin-spinner" /> Loading secure dashboard…</div>;
+    return <div className="admin-loading"><span className="admin-spinner" /> Loading dashboard…</div>;
   }
 
   return (
@@ -572,15 +610,14 @@ export default function AdminDashboard() {
       <aside className="admin-sidebar">
         <Link className="admin-sidebar-brand" href="/">
           <span className="admin-brand-icon"><Compass size={22} /></span>
-          <span><strong>tour salone</strong><small>TOURISM MANAGEMENT</small></span>
+          <span><strong>tour salone</strong><small>Tourism management</small></span>
         </Link>
         <nav aria-label="Dashboard sections" className="admin-navigation">
-          <span className="admin-nav-label">WORKSPACE</span>
           <a className="admin-side-link is-active" href="#overview"><Globe2 size={17} /> Overview</a>
           <a className="admin-side-link" href="#properties"><BedDouble size={17} /> Properties</a>
           <a className="admin-side-link" href="#booking-statistics"><CalendarDays size={17} /> Bookings</a>
-          {(admin?.isOwner || admin?.role === USER_ROLES.authorityAdmin) && <a className="admin-side-link" href="#provider-applications"><Users size={17} /> Provider applications</a>}
-          {admin?.isOwner && <a className="admin-side-link" href="#administrators"><Users size={17} /> Staff access</a>}
+          {applications.length > 0 && <a className="admin-side-link" href="#provider-applications"><Users size={17} /> Provider applications</a>}
+          {admin?.isOwner && <a className="admin-side-link" href="#administrators"><Users size={17} /> Users</a>}
         </nav>
         <div className="admin-sidebar-bottom">
           <span className="admin-sidebar-country"><span className="sierra-flag"><i /><i /><i /></span> Sierra Leone</span>
@@ -604,7 +641,6 @@ export default function AdminDashboard() {
         <div className="admin-content" id="overview">
           <div className="admin-welcome">
             <div>
-              <span className="admin-eyebrow"><MapPin size={14} /> SIERRA LEONE · PLATFORM ADMINISTRATION</span>
               <h1>Good to see you, {admin?.name?.split(" ")[0] || "there"}.</h1>
               <p>Monitor registrations, businesses, destinations and bookings across the platform.</p>
             </div>
@@ -625,7 +661,7 @@ export default function AdminDashboard() {
 
           <section className="admin-analytics-grid" id="admin-analytics">
             <article className="admin-panel admin-chart-panel">
-              <div className="admin-panel-heading"><div><span className="admin-eyebrow">ACCOUNT GROWTH</span><h2>User registrations</h2><p>New accounts added each month over the past year.</p></div><Activity size={18} /></div>
+              <div className="admin-panel-heading"><div><h2>User registrations</h2><p>New accounts added each month over the past year.</p></div><Activity size={18} /></div>
               <div className="admin-registration-chart" role="img" aria-label="Monthly user registration counts over the past twelve months">
                 {registrations.length ? <>
                   <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 640 220">
@@ -640,7 +676,7 @@ export default function AdminDashboard() {
               </div>
             </article>
             <article className="admin-panel admin-chart-panel admin-user-segments">
-              <div className="admin-panel-heading"><div><span className="admin-eyebrow">COMMUNITY</span><h2>User activity</h2><p>Recently joined versus established accounts.</p></div><Users size={18} /></div>
+              <div className="admin-panel-heading"><div><h2>User activity</h2><p>Recently joined versus established accounts.</p></div><Users size={18} /></div>
               <div className="admin-user-donut-wrap">
                 <div className="admin-user-donut" style={{ background: `conic-gradient(#2c9b5b 0 ${recentUserPercent}%, #e8efea ${recentUserPercent}% 100%)` }}>
                   <div><strong>{userSegmentTotal.toLocaleString("en-SL")}</strong><small>total users</small></div>
@@ -649,7 +685,7 @@ export default function AdminDashboard() {
               </div>
             </article>
             <article className="admin-panel admin-chart-panel">
-              <div className="admin-panel-heading"><div><span className="admin-eyebrow">BOOKING ACTIVITY</span><h2>Booking statistics</h2><p>Current reservation status breakdown.</p></div><CalendarDays size={18} /></div>
+              <div className="admin-panel-heading"><div><h2>Booking statistics</h2><p>Current reservation status breakdown.</p></div><CalendarDays size={18} /></div>
               <div className="admin-status-breakdown">
                 {(overview?.bookingStats || []).map((entry) => (
                   <div className="admin-status-row" key={entry.status}><span>{entry.status}</span><strong>{entry.count}</strong><span className="admin-status-track"><i style={{ width: `${overview?.metrics.bookings ? Math.max(2, (entry.count / overview.metrics.bookings) * 100) : 0}%` }} /></span></div>
@@ -658,14 +694,14 @@ export default function AdminDashboard() {
               </div>
             </article>
             <article className="admin-panel admin-chart-panel">
-              <div className="admin-panel-heading"><div><span className="admin-eyebrow">PLATFORM PULSE</span><h2>Activity this week</h2><p>Recorded platform changes by day.</p></div><Activity size={18} /></div>
+              <div className="admin-panel-heading"><div><h2>Activity this week</h2><p>Recorded platform changes by day.</p></div><Activity size={18} /></div>
               <div className="admin-activity-chart" role="img" aria-label="Platform activity recorded in the past seven days">
                 {activityByDay.map((day) => <div key={day.label}><strong>{day.count}</strong><span style={{ height: `${Math.max(5, (Number(day.count) / activityPeak) * 100)}%` }} /><small>{day.label}</small></div>)}
                 {!activityByDay.length && <p className="admin-chart-empty">Daily activity will appear here.</p>}
               </div>
             </article>
             <article className="admin-panel admin-chart-panel">
-              <div className="admin-panel-heading"><div><span className="admin-eyebrow">DESTINATION REACH</span><h2>Tourism destinations</h2><p>Provider-recorded visits by destination.</p></div><MapPin size={18} /></div>
+              <div className="admin-panel-heading"><div><h2>Tourism destinations</h2><p>Provider-recorded visits by destination.</p></div><MapPin size={18} /></div>
               <div className="admin-destination-rank">
                 {(overview?.destinationStats || []).map((destination, index) => (
                   <div className="admin-destination-rank-row" key={destination.name}><span className="admin-rank-number">{index + 1}</span><span><strong>{destination.name}</strong><small>{destination.district}</small></span><b>{destination.visits} visits</b></div>
@@ -674,7 +710,7 @@ export default function AdminDashboard() {
               </div>
             </article>
             <article className="admin-panel admin-chart-panel">
-              <div className="admin-panel-heading"><div><span className="admin-eyebrow">RECENT ACTIVITY</span><h2>Platform history</h2><p>Latest account and content changes.</p></div><Activity size={18} /></div>
+              <div className="admin-panel-heading"><div><h2>Platform history</h2><p>Latest account and content changes.</p></div><Activity size={18} /></div>
               <div className="admin-activity-list">
                 {(overview?.activity || []).map((activity) => (
                   <div className="admin-activity-row" key={activity.id}>
@@ -693,7 +729,7 @@ export default function AdminDashboard() {
               </div>
             </article>
             <article className="admin-panel admin-recent-bookings" id="booking-statistics">
-              <div className="admin-panel-heading"><div><span className="admin-eyebrow">RESERVATIONS</span><h2>All platform bookings</h2><p>Tour packages, accommodation stays and destination visits, newest first.</p></div><span className="admin-booking-total">{bookingPagination.total.toLocaleString("en-SL")} total</span></div>
+              <div className="admin-panel-heading"><div><h2>All platform bookings</h2><p>Tour packages, accommodation stays and destination visits, newest first.</p></div><span className="admin-booking-total">{bookingPagination.total.toLocaleString("en-SL")} total</span></div>
               <form className="admin-booking-filters" onSubmit={(event) => { event.preventDefault(); loadBookings(1); }}>
                 <label className="admin-booking-search"><Search size={16} /><input aria-label="Search bookings" maxLength={100} onChange={(event) => setBookingSearch(event.target.value)} placeholder="Search code, traveller or listing" value={bookingSearch} /></label>
                 <label><span>Booking type</span><select onChange={(event) => setBookingTypeFilter(event.target.value)} value={bookingTypeFilter}><option value="all">All types</option><option value="tour">Tour packages</option><option value="accommodation">Accommodation</option><option value="destination_visit">Destination visits</option></select></label>
@@ -701,7 +737,7 @@ export default function AdminDashboard() {
                 <button className="admin-secondary-button" disabled={bookingsLoading} type="submit"><Search size={14} />{bookingsLoading ? "Loading…" : "Apply filters"}</button>
               </form>
               <div className="admin-table-wrap">
-                <table className="admin-property-table admin-bookings-table"><thead><tr><th>BOOKING</th><th>TYPE & LISTING</th><th>TRAVELLER</th><th>DATE</th><th>PARTY</th><th>AMOUNT / PAYMENT</th><th>STATUS</th></tr></thead>
+                <table className="admin-property-table admin-bookings-table"><thead><tr><th>Booking</th><th>Type and listing</th><th>Traveller</th><th>Date</th><th>Party</th><th>Amount / payment</th><th>Status</th></tr></thead>
                   <tbody>{platformBookings.map((booking) => <tr key={`${booking.type}-${booking.id}`}>
                     <td><strong>{booking.code}</strong>{booking.isTest && <small className="admin-test-booking-label">TEST · NO CHARGE</small>}</td>
                     <td><span className="admin-booking-listing"><span className={`admin-booking-type ${booking.type}`}>{bookingTypeLabel(booking.type)}</span><strong>{booking.serviceName}</strong></span></td>
@@ -722,10 +758,10 @@ export default function AdminDashboard() {
             </article>
           </section>
 
-          {(admin?.isOwner || admin?.role === USER_ROLES.authorityAdmin) && (
+          {applications.length > 0 && (
             <section className="admin-panel admin-applications-panel" id="provider-applications">
               <div className="admin-panel-heading">
-                <div><span className="admin-eyebrow">PROVIDER ONBOARDING</span><h2>Provider applications</h2><p>Review applications from tourism businesses and service providers.</p></div>
+                <div><h2>Provider applications</h2><p>Review applications from tourism businesses and service providers.</p></div>
                 <span className="admin-application-count">{applications.length} pending</span>
               </div>
               <div className="admin-applications-list">
@@ -744,14 +780,13 @@ export default function AdminDashboard() {
                     </div>
                   </article>
                 ))}
-                {!applications.length && <p className="admin-empty-message">There are no provider applications waiting for review.</p>}
               </div>
             </section>
           )}
 
           <section className="admin-panel" id="properties">
             <div className="admin-panel-heading">
-              <div><span className="admin-eyebrow">YOUR LISTINGS</span><h2>Property management</h2><p>Review and update your property profiles.</p></div>
+              <div><h2>Property management</h2><p>Review and update your property profiles.</p></div>
               <button className="admin-secondary-button" onClick={() => openEditor()} type="button"><CirclePlus size={16} /> Add property</button>
             </div>
             <div className="admin-table-tools">
@@ -760,7 +795,7 @@ export default function AdminDashboard() {
             </div>
             <div className="admin-table-wrap">
               <table className="admin-property-table">
-                <thead><tr><th>PROPERTY</th><th>LOCATION</th><th>PRICE / NIGHT</th><th>STATUS</th><th>UPDATED</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+                <thead><tr><th>Property</th><th>Location</th><th>Price / night</th><th>Status</th><th>Updated</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
                 <tbody>
                   {filteredProperties.map((property) => (
                     <tr key={property.adminId || property.id}>
@@ -782,10 +817,13 @@ export default function AdminDashboard() {
           {admin?.isOwner && (
             <section className="admin-panel admin-invitations-panel" id="administrators">
               <div className="admin-panel-heading">
-                <div><span className="admin-eyebrow">ACCESS CONTROL</span><h2>Staff & invitations</h2><p>View all registered staff, manage access, and control pending invitation links.</p></div>
-                <button className="admin-secondary-button" onClick={() => openInvitationEditor()} type="button"><Users size={16} /> Invite staff</button>
+                <div><h2>Users</h2><p>Add tourism businesses, guides and staff. Travellers register themselves.</p></div>
+                <div className="admin-user-actions">
+                  <button className="admin-secondary-button" onClick={() => openInvitationEditor()} type="button">Send an invite link</button>
+                  <button className="admin-primary-button" onClick={openUserForm} type="button"><Plus size={16} /> Add user</button>
+                </div>
               </div>
-              <div className="admin-staff-subheading"><div><h3>Staff directory</h3><small>Registered and invited non-tourist accounts</small></div><span>{staff.length} account{staff.length === 1 ? "" : "s"}</span></div>
+              <div className="admin-staff-subheading"><div><h3>All accounts</h3><small>Everyone except travellers</small></div><span>{staff.length} account{staff.length === 1 ? "" : "s"}</span></div>
               <div className="admin-staff-tools">
                 <label className="admin-staff-search"><Search size={16} /><input aria-label="Search staff directory" onChange={(event) => setStaffSearch(event.target.value)} placeholder="Search name, email, role or status" value={staffSearch} /></label>
                 <span>Owner accounts are protected from changes.</span>
@@ -807,7 +845,7 @@ export default function AdminDashboard() {
                     ) : <span className="admin-owner-protected">Protected</span>}
                   </article>
                 ))}
-                {!filteredStaff.length && <p className="admin-empty-message">{staff.length ? "No staff match your search." : "Registered staff and accepted invitations will appear here."}</p>}
+                {!filteredStaff.length && <p className="admin-empty-message">{staff.length ? "No users match your search." : "Users you add will appear here."}</p>}
               </div>
               <div className="admin-staff-subheading"><h3>Pending invitations</h3><span>{invitations.filter((invite) => !invite.acceptedAt).length} pending</span></div>
               <div className="admin-invite-list">
@@ -835,7 +873,7 @@ export default function AdminDashboard() {
         <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditorOpen(false); }}>
           <section aria-labelledby="property-editor-title" aria-modal="true" className="admin-modal admin-property-modal" role="dialog">
             <div className="admin-modal-heading">
-              <div><span className="admin-eyebrow">{editingId ? "PROPERTY DETAILS" : "NEW LISTING"}</span><h2 id="property-editor-title">{editingId ? "Edit property" : "Add a property"}</h2></div>
+              <div><h2 id="property-editor-title">{editingId ? "Edit property" : "Add a property"}</h2></div>
               <button aria-label="Close property editor" className="admin-icon-button" onClick={() => setEditorOpen(false)} type="button"><X size={19} /></button>
             </div>
             <form className="admin-property-form" onSubmit={saveProperty}>
@@ -889,20 +927,49 @@ export default function AdminDashboard() {
       {inviteOpen && (
         <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setInviteOpen(false); }}>
           <section aria-labelledby="invite-editor-title" aria-modal="true" className="admin-modal admin-invite-modal" role="dialog">
-            <div className="admin-modal-heading"><div><span className="admin-eyebrow">INVITE-ONLY ACCESS</span><h2 id="invite-editor-title">{editingInvitationId ? "Edit pending invitation" : "Invite a staff member"}</h2></div><button aria-label="Close invite dialog" className="admin-icon-button" onClick={() => setInviteOpen(false)} type="button"><X size={19} /></button></div>
+            <div className="admin-modal-heading"><div><h2 id="invite-editor-title">{editingInvitationId ? "Edit pending invitation" : "Send an invite link"}</h2></div><button aria-label="Close invite dialog" className="admin-icon-button" onClick={() => setInviteOpen(false)} type="button"><X size={19} /></button></div>
             <p className="admin-modal-copy">{editingInvitationId ? "Saving changes creates a refreshed, single-use link and invalidates the previous link." : "The invite link works once and expires in 72 hours. Share it directly with the person you trust."}</p>
             {!createdInvite ? (
               <form className="admin-invite-form" onSubmit={saveInvitation}>
-                <label>Staff email<input autoComplete="email" onChange={(event) => setInviteEmail(event.target.value)} required type="email" value={inviteEmail} /></label>
-                <label>Staff role<select onChange={(event) => setInviteRole(event.target.value)} value={inviteRole}>{STAFF_INVITATION_ROLES.map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</select></label>
+                <label>Email address<input autoComplete="email" onChange={(event) => setInviteEmail(event.target.value)} required type="email" value={inviteEmail} /></label>
+                <label>Role<select onChange={(event) => setInviteRole(event.target.value)} value={inviteRole}>{STAFF_MANAGEMENT_ROLES.map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</select></label>
                 <button className="admin-primary-button" disabled={busy} type="submit"><Plus size={16} /> {busy ? "Saving…" : editingInvitationId ? "Save and refresh link" : "Create invitation"}</button>
               </form>
             ) : (
               <div className="admin-created-invite">
                 <label>Private invitation link<input readOnly value={createdInvite} /></label>
-                <p>Send this link only to the invited staff member. It expires after 72 hours and cannot be reused. Any previous link for this invitation is now invalid.</p>
+                <p>Send this link only to the person you invited. It expires after 72 hours and cannot be reused. Any previous link for this invitation is now invalid.</p>
                 <button className="admin-primary-button" onClick={copyInvite} type="button"><ArrowDownToLine size={16} /> Copy invitation link</button>
               </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {userForm && (
+        <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setUserForm(null); }}>
+          <section aria-labelledby="user-form-title" aria-modal="true" className="admin-modal admin-invite-modal" role="dialog">
+            <div className="admin-modal-heading"><div><h2 id="user-form-title">{createdUser ? "User added" : "Add user"}</h2></div><button aria-label="Close add user" className="admin-icon-button" onClick={() => setUserForm(null)} type="button"><X size={19} /></button></div>
+            {createdUser ? (
+              <div className="admin-created-invite">
+                <p>Give {createdUser.name} these sign-in details. The password is shown only once, and they will be asked to change it when they sign in.</p>
+                <label>Email address<input readOnly value={createdUser.email} /></label>
+                <label>Temporary password<input readOnly value={createdUser.password} /></label>
+                <button className="admin-primary-button" onClick={() => setUserForm(null)} type="button"><Check size={16} /> Done</button>
+              </div>
+            ) : (
+              <form className="admin-invite-form" onSubmit={addUser}>
+                <label>Role<select onChange={(event) => setUserForm({ ...userForm, role: event.target.value })} value={userForm.role}>{STAFF_MANAGEMENT_ROLES.map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</select></label>
+                <label>Full name<input autoComplete="off" maxLength={80} minLength={2} onChange={(event) => setUserForm({ ...userForm, name: event.target.value })} required value={userForm.name} /></label>
+                <label>Email address<input autoComplete="off" maxLength={254} onChange={(event) => setUserForm({ ...userForm, email: event.target.value })} required type="email" value={userForm.email} /></label>
+                {PROVIDER_APPLICATION_ROLES.includes(userForm.role) && (
+                  <label>{userForm.role === USER_ROLES.tourGuide ? "Business name (optional)" : "Business name"}<input maxLength={120} onChange={(event) => setUserForm({ ...userForm, organizationName: event.target.value })} required={userForm.role !== USER_ROLES.tourGuide} value={userForm.organizationName} /></label>
+                )}
+                <label>Phone number (optional)<input maxLength={40} onChange={(event) => setUserForm({ ...userForm, phone: event.target.value })} type="tel" value={userForm.phone} /></label>
+                <label>Temporary password<input autoComplete="off" maxLength={72} minLength={12} onChange={(event) => setUserForm({ ...userForm, password: event.target.value })} required value={userForm.password} /></label>
+                {error && <p className="admin-form-error" role="alert">{error}</p>}
+                <button className="admin-primary-button" disabled={busy} type="submit">{busy ? "Adding…" : "Add user"}</button>
+              </form>
             )}
           </section>
         </div>
@@ -911,7 +978,7 @@ export default function AdminDashboard() {
       {staffEditorOpen && (
         <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setStaffEditorOpen(false); }}>
           <section aria-labelledby="staff-editor-title" aria-modal="true" className="admin-modal admin-invite-modal" role="dialog">
-            <div className="admin-modal-heading"><div><span className="admin-eyebrow">STAFF ACCESS</span><h2 id="staff-editor-title">Edit staff member</h2></div><button aria-label="Close staff editor" className="admin-icon-button" onClick={() => setStaffEditorOpen(false)} type="button"><X size={19} /></button></div>
+            <div className="admin-modal-heading"><div><h2 id="staff-editor-title">Edit staff member</h2></div><button aria-label="Close staff editor" className="admin-icon-button" onClick={() => setStaffEditorOpen(false)} type="button"><X size={19} /></button></div>
             <p className="admin-modal-copy">Changing a staff member’s role signs out their active sessions. Suspended accounts stay suspended when edited.</p>
             <form className="admin-invite-form" onSubmit={saveStaff}>
               <label>Full name<input autoComplete="name" maxLength={80} minLength={2} onChange={(event) => setStaffForm({ ...staffForm, name: event.target.value })} required value={staffForm.name} /></label>

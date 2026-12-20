@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nightsBetween, validateTravelReservationInput } from "./travel-reservations.js";
+import { nightsBetween, stayTotal, validateTravelReservationInput } from "./travel-reservations.js";
 
 const destinationId = "36570248-993a-4a2d-90f3-0d85e7506f41";
 
@@ -17,6 +17,11 @@ test("validates a future accommodation reservation and calculates nights", () =>
   assert.equal(result.error, undefined);
   assert.equal(result.data.nights, 3);
   assert.equal(nightsBetween("2027-01-05", "2027-01-02"), 0);
+});
+
+test("multiplies the stay total by nights and rooms", () => {
+  assert.equal(stayTotal(500, 3, 1), 1500);
+  assert.equal(stayTotal(500, 3, 2), 3000);
 });
 
 test("rejects invalid dates, same-day stays and excessive guest counts", () => {

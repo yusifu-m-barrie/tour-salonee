@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { ROLE_LABELS, STAFF_INVITATION_ROLES, USER_ROLES } from "../../../../lib/access-control";
+import { ROLE_LABELS, STAFF_MANAGEMENT_ROLES, USER_ROLES } from "../../../../lib/access-control";
 import { getAdminFromRequest, hashToken, isSameOriginRequest } from "../../../../lib/admin-auth";
 import { connectToPostgres, isPostgresConfigured } from "../../../../lib/postgres";
 
@@ -65,7 +65,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
     }
     const role = typeof body.role === "string" ? body.role : USER_ROLES.authorityAdmin;
-    if (!STAFF_INVITATION_ROLES.includes(role)) {
+    if (!STAFF_MANAGEMENT_ROLES.includes(role)) {
       return NextResponse.json({ error: "Choose an eligible staff role." }, { status: 400 });
     }
 
@@ -75,7 +75,7 @@ export async function POST(request) {
       [email],
     );
     if (existingAdmins.length) {
-      return NextResponse.json({ error: "An admin already uses that email." }, { status: 409 });
+      return NextResponse.json({ error: "An account already uses that email." }, { status: 409 });
     }
 
     await pool.query("DELETE FROM user_invitations WHERE expires_at <= NOW()");
@@ -113,7 +113,7 @@ export async function POST(request) {
     }, { status: 201 });
   } catch (error) {
     if (error?.code === "23505") {
-      return NextResponse.json({ error: "An admin already uses that email or this invitation already exists." }, { status: 409 });
+      return NextResponse.json({ error: "An account already uses that email or this invitation already exists." }, { status: 409 });
     }
     console.error("Admin invitation creation failed:", error.name);
     return NextResponse.json({ error: "Could not create an admin invitation." }, { status: 503 });

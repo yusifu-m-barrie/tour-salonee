@@ -4,7 +4,6 @@ import bcrypt from "bcryptjs";
 import { createUserSession, isSameOriginRequest, userPublicFields } from "../../../../lib/admin-auth";
 import { isPostgresConfigured, connectToPostgres } from "../../../../lib/postgres";
 import { validateRegistrationInput } from "../../../../lib/account-data";
-import { PROVIDER_APPLICATION_ROLES } from "../../../../lib/access-control";
 
 export async function POST(request) {
   if (!isSameOriginRequest(request)) {
@@ -42,22 +41,6 @@ export async function POST(request) {
         [id, data.name, data.email, passwordHash, data.role, data.status, profile],
       );
       user = rows[0];
-
-      if (PROVIDER_APPLICATION_ROLES.includes(data.role)) {
-        await client.query(
-          `INSERT INTO provider_applications (
-            id, user_id, role, organization_name, phone, application_note
-          ) VALUES ($1, $2, $3, $4, $5, $6)`,
-          [
-            randomUUID(),
-            user.id,
-            data.role,
-            data.organizationName,
-            data.phone,
-            data.applicationNote,
-          ],
-        );
-      }
 
       await client.query(
         `INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, details)

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PLACE_CATEGORIES } from "../data/places";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
@@ -27,7 +28,7 @@ const DISTRICTS = [
   "Kenema", "Koinadugu", "Kono", "Moyamba", "Port Loko", "Pujehun",
   "Tonkolili", "Western Area Rural", "Western Area Urban",
 ];
-const blankDestination = { name: "", slug: "", district: "", description: "", imageUrl: "", images: [], status: "draft", featured: false };
+const blankDestination = { name: "", slug: "", district: "", category: "beach", description: "", imageUrl: "", images: [], status: "draft", featured: false };
 const blankAnnouncement = { title: "", body: "", audience: "all", status: "draft" };
 
 function monthLabel(value) {
@@ -103,7 +104,7 @@ export default function AuthorityDashboard() {
         await refresh(account);
       } catch (loadError) {
         if (loadError.status === 401) {
-          router.replace("/admin/login");
+          router.replace("/login");
           return;
         }
         if (active) setError(loadError.message || "Could not load the authority dashboard.");
@@ -125,6 +126,7 @@ export default function AuthorityDashboard() {
       name: destination.name,
       slug: destination.slug,
       district: destination.district,
+      category: destination.category,
       description: destination.description,
       imageUrl: destination.imageUrl || "",
       images: destination.images || (destination.imageUrl ? [{ url: destination.imageUrl, alt: destination.name }] : []),
@@ -271,7 +273,7 @@ export default function AuthorityDashboard() {
   const navigation = [
     { id: "overview", label: "Overview", href: "#overview", icon: Compass },
     { id: "destinations", label: "Destinations", href: "#destinations", icon: Map },
-    ...(canReviewApplications ? [{ id: "approvals", label: "Business approvals", href: "#approvals", icon: ClipboardCheck, count: applications.length }] : []),
+    ...(canReviewApplications && applications.length ? [{ id: "approvals", label: "Business approvals", href: "#approvals", icon: ClipboardCheck, count: applications.length }] : []),
     { id: "announcements", label: "Announcements", href: "#announcements", icon: Megaphone },
     { id: "reports", label: "Tourism reports", href: "#reports", icon: Globe2 },
   ];
@@ -280,7 +282,7 @@ export default function AuthorityDashboard() {
   if (!overview) return <div className="tms-loading"><p className="tms-inline-error" role="alert">{error || "Could not load authority data."}</p></div>;
 
   return (
-    <TmsDashboardShell active="overview" eyebrow="TOURISM AUTHORITY · SIERRA LEONE" navigation={navigation} title="Tourism insights" user={user} toolbar={<button className="tms-secondary-button" onClick={exportVisits} type="button"><ArrowUpRight size={15} /> Export district report</button>}>
+    <TmsDashboardShell active="overview" navigation={navigation} title="Tourism insights" user={user} toolbar={<button className="tms-secondary-button" onClick={exportVisits} type="button"><ArrowUpRight size={15} /> Export district report</button>}>
       {error && <p className="tms-inline-error" role="alert">{error}</p>}
       {notice && <p className="tms-inline-success" role="status"><Check size={15} />{notice}</p>}
 
@@ -295,31 +297,30 @@ export default function AuthorityDashboard() {
 
       <div className="tms-two-column tms-authority-charts" id="reports">
         <section className="tms-panel tms-section-panel">
-          <div className="tms-panel-heading"><div><span className="tms-eyebrow">VISITOR TRENDS</span><h2>Visits by month</h2><p>Recorded tourist check-ins for the last six months.</p></div><Globe2 size={18} /></div>
+          <div className="tms-panel-heading"><div><h2>Visits by month</h2><p>Recorded tourist check-ins for the last six months.</p></div><Globe2 size={18} /></div>
           <div className="tms-bar-chart" role="img" aria-label="Tourist visits by month">{(overview?.monthlyVisits || []).map((item) => <div className="tms-bar-column" key={item.label}><strong>{item.count}</strong><span style={{ height: `${Math.max(4, Number(item.count) / monthlyMax * 100)}%` }} /><small>{item.label}</small></div>)}</div>
         </section>
         <section className="tms-panel tms-section-panel">
-          <div className="tms-panel-heading"><div><span className="tms-eyebrow">GEOGRAPHIC REACH</span><h2>Visits by district</h2><p>Check-ins grouped by destination district.</p></div><MapPin size={18} /></div>
+          <div className="tms-panel-heading"><div><h2>Visits by district</h2><p>Check-ins grouped by destination district.</p></div><MapPin size={18} /></div>
           <div className="tms-horizontal-bars">{(overview?.districtVisits || []).map((item) => <div className="tms-horizontal-bar" key={item.district}><span>{item.district}</span><div><i style={{ width: `${Number(item.visits) / districtMax * 100}%` }} /></div><strong>{item.visits}</strong></div>)}</div>
         </section>
       </div>
 
       <section className="tms-panel tms-section-panel">
-        <div className="tms-panel-heading"><div><span className="tms-eyebrow">VISITOR FAVOURITES</span><h2>Popular destinations</h2><p>Places with the most completed provider check-ins.</p></div><MapPin size={18} /></div>
-        <div className="tms-popular-grid">{(overview?.popularDestinations || []).map((item, index) => <article className="tms-popular-card" key={item.id}><span className="tms-popular-rank">0{index + 1}</span><div><strong>{item.name}</strong><small>{item.district}</small></div><b>{item.visits} <small>visits</small></b></article>)}
+        <div className="tms-panel-heading"><div><h2>Popular destinations</h2><p>Places with the most completed provider check-ins.</p></div><MapPin size={18} /></div>
+        <div className="tms-popular-grid">{(overview?.popularDestinations || []).map((item, index) => <article className="tms-popular-card" key={item.id}><span className="tms-popular-rank">{index + 1}</span><div><strong>{item.name}</strong><small>{item.district}</small></div><b>{item.visits} <small>visits</small></b></article>)}
           {!overview?.popularDestinations?.length && <p className="tms-empty-message">Popular destinations will appear after the first visit check-ins.</p>}
         </div>
       </section>
 
-      {canReviewApplications && <section className="tms-panel tms-section-panel" id="approvals">
-        <div className="tms-panel-heading"><div><span className="tms-eyebrow">PROVIDER ONBOARDING</span><h2>Pending business approvals</h2><p>Review applications before provider accounts can publish services.</p></div><span className="tms-panel-chip">{applications.length} awaiting review</span></div>
+      {canReviewApplications && applications.length > 0 && <section className="tms-panel tms-section-panel" id="approvals">
+        <div className="tms-panel-heading"><div><h2>Pending business approvals</h2><p>Review applications before provider accounts can publish services.</p></div><span className="tms-panel-chip">{applications.length} awaiting review</span></div>
         <div className="tms-application-list">{applications.map((application) => <article className="tms-application-card" key={application.id}><div className="tms-application-heading"><span className="tms-stat-icon blue"><Building2 size={17} /></span><div><strong>{application.organizationName || application.name}</strong><small>{application.roleLabel} · {application.name}</small></div><time>{monthLabel(application.createdAt)}</time></div><p>{application.applicationNote || "No application note provided."}</p><small>{application.email} · {application.phone || "No phone provided"}</small><label>Review note<textarea maxLength={1000} onChange={(event) => setReviewNote({ ...reviewNote, [application.id]: event.target.value })} placeholder="Optional note for the applicant" value={reviewNote[application.id] || ""} /></label><div className="tms-application-actions"><button className="tms-secondary-button is-danger" disabled={busy} onClick={() => decideApplication(application, "rejected")} type="button">Reject</button><button className="tms-primary-button" disabled={busy} onClick={() => decideApplication(application, "approved")} type="button"><Check size={14} /> Approve provider</button></div></article>)}
-          {!applications.length && <p className="tms-empty-message">There are no provider applications waiting for review.</p>}
         </div>
       </section>}
 
       <section className="tms-panel tms-section-panel" id="destinations">
-        <div className="tms-panel-heading"><div><span className="tms-eyebrow">NATIONAL DESTINATION DIRECTORY</span><h2>Manage destinations</h2><p>Maintain the published destinations used by local providers.</p></div><button className="tms-primary-button" onClick={() => openDestination()} type="button"><Plus size={15} /> Add destination</button></div>
+        <div className="tms-panel-heading"><div><h2>Manage destinations</h2><p>Maintain the published destinations used by local providers.</p></div><button className="tms-primary-button" onClick={() => openDestination()} type="button"><Plus size={15} /> Add destination</button></div>
         <div className="tms-table-wrap"><table className="tms-table"><thead><tr><th>Destination</th><th>District</th><th>Visits</th><th>Status</th><th>Actions</th></tr></thead><tbody>
           {destinations.map((destination) => <tr key={destination.id}><td><span className="tms-destination-table-cell">{destination.images?.[0] && <img alt="" src={destination.images[0].url} />}<span><strong>{destination.name}</strong><small>/{destination.slug}</small></span></span></td><td>{destination.district}</td><td>{destination.visits}</td><td><span className={`tms-status ${destination.status}`}>{destination.status}</span></td><td className="tms-table-actions"><button aria-label={`Edit ${destination.name}`} onClick={() => openDestination(destination)} type="button"><Pencil size={14} /></button><button aria-label={`Archive ${destination.name}`} className="is-danger" disabled={busy} onClick={() => deleteDestination(destination)} type="button"><X size={15} /></button></td></tr>)}
           {!destinations.length && <tr><td className="tms-table-empty" colSpan="5">No destinations created yet.</td></tr>}
@@ -328,22 +329,23 @@ export default function AuthorityDashboard() {
 
       <div className="tms-two-column">
         <section className="tms-panel tms-section-panel">
-          <div className="tms-panel-heading"><div><span className="tms-eyebrow">INDUSTRY GROWTH</span><h2>Business registrations</h2><p>Provider applications submitted each month.</p></div><Building2 size={18} /></div>
+          <div className="tms-panel-heading"><div><h2>Business registrations</h2><p>Provider applications submitted each month.</p></div><Building2 size={18} /></div>
           <div className="tms-bar-chart compact-chart" role="img" aria-label="Business registrations by month">{(overview?.businessRegistrations || []).map((item) => <div className="tms-bar-column" key={item.label}><strong>{item.count}</strong><span style={{ height: `${Math.max(4, Number(item.count) / registrationMax * 100)}%` }} /><small>{item.label}</small></div>)}</div>
         </section>
         <section className="tms-panel tms-section-panel" id="announcements">
-          <div className="tms-panel-heading"><div><span className="tms-eyebrow">PUBLIC INFORMATION</span><h2>Tourism announcements</h2><p>Publish updates for travellers and local businesses.</p></div><button className="tms-primary-button" onClick={() => openAnnouncement()} type="button"><Plus size={15} /> New announcement</button></div>
+          <div className="tms-panel-heading"><div><h2>Tourism announcements</h2><p>Publish updates for travellers and local businesses.</p></div><button className="tms-primary-button" onClick={() => openAnnouncement()} type="button"><Plus size={15} /> New announcement</button></div>
           <div className="tms-announcement-list">{announcements.map((announcement) => <article className="tms-announcement-card" key={announcement.id}><div><span className={`tms-status ${announcement.status}`}>{announcement.status}</span><small>{displayLabel(announcement.audience)} · {monthLabel(announcement.published_at || announcement.created_at)}</small></div><h3>{announcement.title}</h3><p>{announcement.body}</p><div className="tms-announcement-actions"><button onClick={() => openAnnouncement(announcement)} type="button"><Pencil size={14} /> Edit</button><button className="is-danger" disabled={busy} onClick={() => deleteAnnouncement(announcement)} type="button"><X size={14} /> Delete</button></div></article>)}
             {!announcements.length && <div className="tms-empty-message"><BellRing size={18} /> No announcements published or drafted yet.</div>}
           </div>
         </section>
       </div>
 
-      {destinationOpen && <div className="tms-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDestinationOpen(false); }}><section aria-labelledby="destination-title" aria-modal="true" className="tms-modal" role="dialog"><div className="tms-modal-header"><div><span className="tms-eyebrow">DESTINATION DIRECTORY</span><h2 id="destination-title">{destinationId ? "Edit destination" : "Add destination"}</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setDestinationOpen(false)} type="button"><X size={18} /></button></div>
+      {destinationOpen && <div className="tms-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDestinationOpen(false); }}><section aria-labelledby="destination-title" aria-modal="true" className="tms-modal" role="dialog"><div className="tms-modal-header"><div><h2 id="destination-title">{destinationId ? "Edit destination" : "Add destination"}</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setDestinationOpen(false)} type="button"><X size={18} /></button></div>
         <form className="tms-form-grid" onSubmit={saveDestination}>
           <label>Destination name<input maxLength={120} onChange={(event) => updateDestinationField("name", event.target.value)} required value={destinationForm.name} /></label>
           <label>URL slug<input maxLength={120} onChange={(event) => updateDestinationField("slug", event.target.value)} required value={destinationForm.slug} /></label>
           <label>District<select onChange={(event) => updateDestinationField("district", event.target.value)} required value={destinationForm.district}><option value="">Select a district</option>{DISTRICTS.map((district) => <option key={district}>{district}</option>)}</select></label>
+          <label>Type of place<select onChange={(event) => updateDestinationField("category", event.target.value)} value={destinationForm.category}>{Object.entries(PLACE_CATEGORIES).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <div className="tms-form-wide"><DashboardPhotoUpload images={destinationForm.images} label="Destination photos" onChange={(images) => setDestinationForm((current) => ({ ...current, images, imageUrl: images[0]?.url || "" }))} onUploadingChange={setDestinationUploading} /></div>
           <label className="tms-form-wide">Description<textarea maxLength={4000} minLength={20} onChange={(event) => updateDestinationField("description", event.target.value)} required rows={4} value={destinationForm.description} /></label>
           <label>Visibility<select onChange={(event) => updateDestinationField("status", event.target.value)} value={destinationForm.status}><option value="draft">Draft</option><option value="published">Published</option></select></label>
@@ -351,7 +353,7 @@ export default function AuthorityDashboard() {
           <div className="tms-form-actions"><button className="tms-secondary-button" onClick={() => setDestinationOpen(false)} type="button">Cancel</button><button className="tms-primary-button" disabled={busy || destinationUploading} type="submit">{busy ? "Saving…" : "Save destination"}</button></div>
         </form></section></div>}
 
-      {announcementOpen && <div className="tms-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAnnouncementOpen(false); }}><section aria-labelledby="announcement-title" aria-modal="true" className="tms-modal" role="dialog"><div className="tms-modal-header"><div><span className="tms-eyebrow">TOURISM AUTHORITY NOTICE</span><h2 id="announcement-title">{announcementId ? "Edit announcement" : "Create announcement"}</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setAnnouncementOpen(false)} type="button"><X size={18} /></button></div>
+      {announcementOpen && <div className="tms-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAnnouncementOpen(false); }}><section aria-labelledby="announcement-title" aria-modal="true" className="tms-modal" role="dialog"><div className="tms-modal-header"><div><h2 id="announcement-title">{announcementId ? "Edit announcement" : "Create announcement"}</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setAnnouncementOpen(false)} type="button"><X size={18} /></button></div>
         <form className="tms-form-grid" onSubmit={saveAnnouncement}>
           <label className="tms-form-wide">Title<input maxLength={160} minLength={3} onChange={(event) => setAnnouncementForm({ ...announcementForm, title: event.target.value })} required value={announcementForm.title} /></label>
           <label className="tms-form-wide">Message<textarea maxLength={3000} minLength={10} onChange={(event) => setAnnouncementForm({ ...announcementForm, body: event.target.value })} required rows={5} value={announcementForm.body} /></label>

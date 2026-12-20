@@ -37,8 +37,8 @@ export async function PATCH(request, { params }) {
     const pool = await connectToPostgres();
     const { rows } = await pool.query(
       `UPDATE announcements
-       SET title = $2, body = $3, audience = $4, status = $5,
-           published_at = CASE WHEN $5 = 'published' THEN COALESCE(published_at, NOW()) ELSE NULL END,
+       SET title = $2, body = $3, audience = $4, status = $5::varchar,
+           published_at = CASE WHEN $5::varchar = 'published' THEN COALESCE(published_at, NOW()) ELSE NULL END,
            updated_at = NOW()
        WHERE id = $1
        RETURNING id, title, body, audience, status, published_at, created_at`,

@@ -13,14 +13,10 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { POPULAR_FILTERS, filterPlaces, filterStays, isPopularAmenity, stayHasAmenity } from "../lib/search";
 import BookingSearch from "./booking-search";
+import PlaceCard from "./place-card";
 import StayCard from "./stay-card";
-
-const popularFilters = ["Free cancellation", "Breakfast", "Pool", "Parking", "Beach access"];
-
-function isFreeCancellation(stay) {
-  return /free.*cancel|cancel.*free/i.test(stay.cancellationPolicy || "");
-}
 
 export default function StaysExplorer({
   initialCategory,
@@ -29,14 +25,16 @@ export default function StaysExplorer({
   initialDestination,
   initialGuests,
   initialRooms,
+  places = [],
   propertyDatabaseIsConfigured,
   stays,
 }) {
   const categories = ["All stays", ...new Set(stays.map((stay) => stay.category).filter(Boolean))];
   const amenities = [...new Set(stays.flatMap((stay) => stay.amenities || []))]
-    .filter((amenity) => !popularFilters.includes(amenity))
+    .filter((amenity) => !isPopularAmenity(amenity))
     .sort();
-  const currencies = [...new Set(stays.map((stay) => stay.currency || "USD"))].sort();
+  const priced = stays.filter((stay) => stay.price > 0);
+  const currencies = [...new Set(priced.map((stay) => stay.currency || "USD"))].sort();
   const startingCategory = categories.includes(initialCategory) ? initialCategory : "All stays";
   const [destination, setDestination] = useState(initialDestination);
   const [category, setCategory] = useState(startingCategory);
@@ -47,8 +45,6 @@ export default function StaysExplorer({
   const [minPrice, setMinPrice] = useState("");
   const [minimumRating, setMinimumRating] = useState("any");
   const [selectedAmenities, setSelectedAmenities] = useState([]);
-  const [guestCount, setGuestCount] = useState(initialGuests);
-  const [roomCount, setRoomCount] = useState(initialRooms);
   const [savedOnly, setSavedOnly] = useState(false);
   const [favourites, setFavourites] = useState([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -58,9 +54,13 @@ export default function StaysExplorer({
   }, [initialDestination]);
 
   useEffect(() => {
-    setGuestCount(initialGuests);
-    setRoomCount(initialRooms);
-  }, [initialGuests, initialRooms]);
+    setCategory(startingCategory);
+  }, [startingCategory]);
+
+  // The slider reaches just past the dearest listing in the chosen currency.
+  const dearest = Math.max(0, ...priced.filter((stay) => (stay.currency || "USD") === priceCurrency).map((stay) => stay.price));
+  const step = dearest > 1000 ? 100 : 10;
+  const sliderMax = Math.max(step, Math.ceil(dearest / step) * step);
 
   useEffect(() => {
     function syncFavourites() {
@@ -72,35 +72,23 @@ export default function StaysExplorer({
     return () => window.removeEventListener("tour-salone-favourites-updated", syncFavourites);
   }, []);
 
-  const results = useMemo(() => {
-    const searchTerm = destination.trim().toLowerCase();
-    const filtered = stays.filter((stay) => {
-      const matchesDestination = !searchTerm
-        || `${stay.name} ${stay.city} ${stay.location} ${stay.category}`.toLowerCase().includes(searchTerm);
-      const matchesCategory = category === "All stays" || stay.category === category;
-      const hasPriceRange = minPrice !== "" || maxPrice !== "";
-      const matchesCurrency = !hasPriceRange || (stay.currency || "USD") === priceCurrency;
-      const matchesPrice = !minPrice || stay.price >= Number(minPrice);
-      const matchesMaximumPrice = !maxPrice || stay.price <= Number(maxPrice);
-      const matchesRating = minimumRating === "any" || (stay.rating || 0) >= Number(minimumRating);
-      const matchesAmenities = selectedAmenities.every((amenity) => (
-        amenity === "Free cancellation"
-          ? isFreeCancellation(stay)
-          : (stay.amenities || []).includes(amenity)
-      ));
-      const matchesCapacity = !stay.maxGuests || guestCount <= stay.maxGuests * roomCount;
-      const matchesSaved = !savedOnly || favourites.includes(stay.id);
-      return matchesDestination && matchesCategory && matchesCurrency && matchesPrice
-        && matchesMaximumPrice && matchesRating && matchesAmenities && matchesCapacity && matchesSaved;
-    });
-
-    return filtered.sort((first, second) => {
-      if (sortBy === "price-low") return first.price - second.price;
-      if (sortBy === "price-high") return second.price - first.price;
-      if (sortBy === "rating") return (second.rating || 0) - (first.rating || 0);
-      return Number(second.featured) - Number(first.featured);
-    });
-  }, [category, destination, favourites, guestCount, maxPrice, minPrice, minimumRating, priceCurrency, roomCount, savedOnly, selectedAmenities, sortBy, stays]);
+  const results = useMemo(() => filterStays(stays, {
+    destination,
+    category: category === "All stays" ? "" : category,
+    minPrice,
+    maxPrice,
+    currency: priceCurrency,
+    minimumRating: minimumRating === "any" ? 0 : Number(minimumRating),
+    amenities: selectedAmenities,
+    guests: initialGuests,
+    rooms: initialRooms,
+    savedIds: savedOnly ? favourites : null,
+    sortBy,
+  }), [category, destination, favourites, initialGuests, initialRooms, maxPrice, minPrice, minimumRating, priceCurrency, savedOnly, selectedAmenities, sortBy, stays]);
+  const matchingPlaces = destination.trim() ? filterPlaces(places, { query: destination }).slice(0, 3) : [];
+  const detailSearch = new URLSearchParams(Object.entries({
+    checkIn: initialCheckIn, checkOut: initialCheckOut, guests: String(initialGuests), rooms: String(initialRooms),
+  }).filter(([, value]) => value)).toString();
 
   const hasActiveFilters = Boolean(
     destination || category !== "All stays" || maxPrice || minPrice
@@ -151,7 +139,6 @@ export default function StaysExplorer({
 
       <div className="results-topline">
         <div>
-          <span className="eyebrow">EXPLORE SIERRA LEONE</span>
           <h1>{destination ? `Stays around ${destination}` : category === "All stays" ? "Places to stay" : category}</h1>
           <p>{results.length} {results.length === 1 ? "property" : "properties"} to explore</p>
         </div>
@@ -183,7 +170,7 @@ export default function StaysExplorer({
           <MapPin aria-hidden="true" size={16} />
           <input
             onChange={(event) => setDestination(event.target.value)}
-            placeholder="Search a town, beach or property"
+            placeholder="Search a town, beach or hotel"
             value={destination}
           />
           {destination && (
@@ -237,7 +224,7 @@ export default function StaysExplorer({
           <fieldset className="sidebar-filter">
             <legend>Your budget <small>per night</small></legend>
             {currencies.length > 1 && (
-              <select aria-label="Currency for price filter" className="sidebar-currency" onChange={(event) => setPriceCurrency(event.target.value)} value={priceCurrency}>
+              <select aria-label="Currency for price filter" className="sidebar-currency" onChange={(event) => { setPriceCurrency(event.target.value); setMinPrice(""); setMaxPrice(""); }} value={priceCurrency}>
                 {currencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
               </select>
             )}
@@ -246,19 +233,24 @@ export default function StaysExplorer({
               <span>to</span>
               <label><span className="visually-hidden">Maximum price</span><input min="0" onChange={(event) => setMaxPrice(event.target.value)} placeholder="Max" type="number" value={maxPrice} /></label>
             </div>
-            <label className="budget-slider-control">
-              <span>Maximum budget: {priceCurrency} {maxPrice || "400+"}</span>
-              <input
-                aria-label="Maximum nightly rate"
-                max="400"
-                min="0"
-                onChange={(event) => setMaxPrice(event.target.value === "400" ? "" : event.target.value)}
-                step="10"
-                type="range"
-                value={maxPrice || "400"}
-              />
-            </label>
-            <div className="budget-hints"><span>{priceCurrency} 0</span><span>{priceCurrency} 400+</span></div>
+            {dearest > 0 && (
+              <>
+                <label className="budget-slider-control">
+                  <span>Maximum: {maxPrice ? `${priceCurrency} ${maxPrice}` : "any price"}</span>
+                  <input
+                    aria-label="Maximum nightly rate"
+                    max={sliderMax}
+                    min="0"
+                    onChange={(event) => setMaxPrice(Number(event.target.value) >= sliderMax ? "" : event.target.value)}
+                    step={step}
+                    type="range"
+                    value={maxPrice === "" ? sliderMax : Math.min(Number(maxPrice), sliderMax)}
+                  />
+                </label>
+                <div className="budget-hints"><span>{priceCurrency} 0</span><span>{priceCurrency} {sliderMax}</span></div>
+              </>
+            )}
+            <small className="budget-note">Setting a budget hides places whose rate is on request.</small>
           </fieldset>
 
           <fieldset className="sidebar-filter">
@@ -277,13 +269,11 @@ export default function StaysExplorer({
 
           <fieldset className="sidebar-filter">
             <legend>Popular filters</legend>
-            {popularFilters.map((amenity) => (
+            {POPULAR_FILTERS.map((amenity) => (
               <label className="checkbox-option" key={amenity}>
                 <input checked={selectedAmenities.includes(amenity)} onChange={() => toggleAmenity(amenity)} type="checkbox" />
                 <span>{amenity}</span>
-                <small>{stays.filter((stay) => amenity === "Free cancellation"
-                  ? isFreeCancellation(stay)
-                  : (stay.amenities || []).includes(amenity)).length}</small>
+                <small>{stays.filter((stay) => stayHasAmenity(stay, amenity)).length}</small>
               </label>
             ))}
           </fieldset>
@@ -305,13 +295,13 @@ export default function StaysExplorer({
         <section aria-label="Stay search results" className="results-main">
           <div className="preview-notice">
             {propertyDatabaseIsConfigured
-              ? "Property details and example rates come from the Tour Salone admin dashboard. Live room availability, final prices and reservations are not connected."
+              ? "Reservations are in test mode and no payment is taken. Hotels marked “Rate on request” cannot be reserved online yet."
               : "Preview listings and rates are illustrative. Connect PostgreSQL to manage verified properties; live availability and reservations require a booking service."}
           </div>
 
           {results.length ? (
             <div className={`stay-grid results-grid${viewMode === "list" ? " is-list-view" : ""}`}>
-              {results.map((stay) => <StayCard key={stay.id} stay={stay} viewMode={viewMode} />)}
+              {results.map((stay) => <StayCard key={stay.id} search={detailSearch} stay={stay} viewMode={viewMode} />)}
             </div>
           ) : (
             <div className="empty-results">
@@ -322,6 +312,13 @@ export default function StaysExplorer({
                 Clear filters <ArrowUpRight size={16} />
               </button>
             </div>
+          )}
+
+          {matchingPlaces.length > 0 && (
+            <section aria-label="Places that match your search" className="results-places">
+              <h2>Places to visit for “{destination.trim()}”</h2>
+              <div className="place-grid">{matchingPlaces.map((place) => <PlaceCard key={place.slug} place={place} />)}</div>
+            </section>
           )}
 
           {results.length > 0 && (

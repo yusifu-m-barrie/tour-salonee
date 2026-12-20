@@ -254,7 +254,7 @@ export default function TouristDashboard({ user }) {
   const bookings = data?.bookings || [];
   const upcoming = data?.upcomingTrips || [];
   return (
-    <TmsDashboardShell active="overview" eyebrow="TRAVELLER · YOUR SIERRA LEONE JOURNEY" navigation={navigation} title="My travel dashboard" user={user}>
+    <TmsDashboardShell active="overview" navigation={navigation} title="My travel dashboard" user={user}>
       {error && <p className="tms-inline-error" role="alert">{error}</p>}
       {notice && <p className="tms-inline-success" role="status"><Check size={15} />{notice}</p>}
 
@@ -266,7 +266,7 @@ export default function TouristDashboard({ user }) {
       </section>
 
       <section className="tms-panel tms-section-panel" id="bookings">
-        <div className="tms-panel-heading"><div><span className="tms-eyebrow">YOUR ITINERARY</span><h2>My bookings</h2><p>View tour requests, stay reservations and destination visits.</p></div><span className="tms-panel-chip">{bookings.length + reservations.length} total</span></div>
+        <div className="tms-panel-heading"><div><h2>My bookings</h2><p>View tour requests, stay reservations and destination visits.</p></div><span className="tms-panel-chip">{bookings.length + reservations.length} total</span></div>
         <div className="tms-booking-list">
           {bookings.map((booking) => (
             <article className="tms-booking-row tourist-booking-row" key={booking.id}>
@@ -303,7 +303,7 @@ export default function TouristDashboard({ user }) {
       </section>
 
       <section className="tms-panel tms-section-panel" id="discover">
-        <div className="tms-panel-heading"><div><span className="tms-eyebrow">MADE FOR YOUR NEXT ADVENTURE</span><h2>Discover local tours</h2><p>Request a booking directly from a verified service provider.</p></div><Compass size={18} /></div>
+        <div className="tms-panel-heading"><div><h2>Discover local tours</h2><p>Request a booking directly from a verified service provider.</p></div><Compass size={18} /></div>
         <div className="tms-package-grid">
           {(data?.packages || []).map((item) => (
             <article className="tms-package-card tourist-package-card" key={item.id}>
@@ -317,7 +317,7 @@ export default function TouristDashboard({ user }) {
           ))}
           {!data?.packages?.length && <p className="tms-empty-message">There are no published tour packages at the moment. Check back soon.</p>}
         </div>
-        <div className="tms-subsection-heading"><span className="tms-eyebrow">EXPLORE SIERRA LEONE</span><h3>Destinations to discover</h3></div>
+        <div className="tms-subsection-heading"><h3>Destinations to discover</h3></div>
         <div className="tms-destination-grid">{destinations.slice(0, 6).map((destination) => <article className="tms-destination-card" key={destination.id}>
           {destination.images?.[0] && <img alt={destination.images[0].alt || destination.name} className="tms-destination-cover" src={destination.images[0].url} />}
           <div className="tms-destination-card-heading"><span className="tms-package-place"><MapPin size={14} />{destination.district}</span><button aria-label={`${favoriteKeys.has(`destination:${destination.id}`) ? "Remove" : "Save"} ${destination.name}`} disabled={busy} onClick={() => toggleFavorite("destination", destination.id)} type="button"><Heart fill={favoriteKeys.has(`destination:${destination.id}`) ? "currentColor" : "none"} size={16} /></button></div>
@@ -328,7 +328,7 @@ export default function TouristDashboard({ user }) {
       </section>
 
       <section className="tms-panel tms-section-panel" id="saved">
-        <div className="tms-panel-heading"><div><span className="tms-eyebrow">YOUR SHORTLIST</span><h2>Saved places & experiences</h2><p>Keep the Sierra Leone destinations and tours you love in one place.</p></div><Heart size={18} /></div>
+        <div className="tms-panel-heading"><div><h2>Saved places & experiences</h2><p>Keep the Sierra Leone destinations and tours you love in one place.</p></div><Heart size={18} /></div>
         <div className="tms-saved-grid">{(data?.favorites || []).map((favorite) => {
           const type = favorite.packageId ? "package" : "destination";
           const id = favorite.packageId || favorite.destinationId;
@@ -338,14 +338,14 @@ export default function TouristDashboard({ user }) {
 
       <div className="tms-two-column">
         <section className="tms-panel tms-section-panel" id="payments">
-          <div className="tms-panel-heading"><div><span className="tms-eyebrow">PAYMENT RECORDS</span><h2>Payment history</h2><p>Payments are recorded by providers; Tour Salone does not process them online.</p></div><Wallet size={18} /></div>
+          <div className="tms-panel-heading"><div><h2>Payment history</h2><p>Payments are recorded by providers; Tour Salone does not process them online.</p></div><Wallet size={18} /></div>
           <div className="tms-table-wrap"><table className="tms-table"><thead><tr><th>Booking</th><th>Method / reference</th><th>Amount</th><th>Status</th></tr></thead><tbody>
             {(data?.payments || []).map((payment) => <tr key={payment.id}><td><strong>{payment.package_title}</strong><small>{payment.booking_code}</small></td><td>{payment.method || "—"}<small>{payment.reference || "No reference"}</small></td><td>{money(payment.amount, payment.currency)}</td><td><span className={`tms-status ${payment.status}`}>{payment.status}</span></td></tr>)}
             {!data?.payments?.length && <tr><td className="tms-table-empty" colSpan="4">No payment records yet.</td></tr>}
           </tbody></table></div>
         </section>
         <section className="tms-panel tms-section-panel" id="notifications">
-          <div className="tms-panel-heading"><div><span className="tms-eyebrow">STAY IN THE LOOP</span><h2>Notifications</h2><p>Booking updates and important account information.</p></div>{unreadCount > 0 && <button className="tms-text-button" disabled={busy} onClick={() => markNotificationsRead()} type="button">Mark all read</button>}</div>
+          <div className="tms-panel-heading"><div><h2>Notifications</h2><p>Booking updates and important account information.</p></div>{unreadCount > 0 && <button className="tms-text-button" disabled={busy} onClick={() => markNotificationsRead()} type="button">Mark all read</button>}</div>
           <div className="tms-notification-list">{(data?.notifications || []).map((item) => <article className={`tms-notification-row ${item.read_at ? "" : "unread"}`} key={item.id}><span className="tms-notification-dot" /><div><strong>{item.title}</strong><p>{item.body}</p><small>{dateLabel(item.created_at)}</small></div>{!item.read_at && <button aria-label="Mark as read" disabled={busy} onClick={() => markNotificationsRead(item.id)} type="button"><Check size={15} /></button>}</article>)}
             {!data?.notifications?.length && <p className="tms-empty-message">You are all caught up. New updates will appear here.</p>}
           </div>
@@ -353,7 +353,7 @@ export default function TouristDashboard({ user }) {
       </div>
 
       <section className="tms-panel tms-section-panel" id="profile">
-        <div className="tms-panel-heading"><div><span className="tms-eyebrow">YOUR DETAILS</span><h2>My profile</h2><p>Keep your contact information up to date for your providers.</p></div><UserRound size={18} /></div>
+        <div className="tms-panel-heading"><div><h2>My profile</h2><p>Keep your contact information up to date for your providers.</p></div><UserRound size={18} /></div>
         <form className="tms-profile-form" onSubmit={saveProfile}>
           <label>Full name<input autoComplete="name" maxLength={80} minLength={2} onChange={(event) => setProfileForm({ ...profileForm, name: event.target.value })} required value={profileForm.name} /></label>
           <label>Email address<input disabled value={user?.email || ""} /></label>
@@ -367,7 +367,7 @@ export default function TouristDashboard({ user }) {
       {bookingPackage && (
         <div className="tms-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setBookingPackage(null); }}>
           <section aria-labelledby="tour-booking-title" aria-modal="true" className="tms-modal" role="dialog">
-            <div className="tms-modal-header"><div><span className="tms-eyebrow">BOOK WITH A LOCAL PROVIDER</span><h2 id="tour-booking-title">{bookingPackage.title}</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setBookingPackage(null)} type="button"><X size={18} /></button></div>
+            <div className="tms-modal-header"><div><h2 id="tour-booking-title">{bookingPackage.title}</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setBookingPackage(null)} type="button"><X size={18} /></button></div>
             <p className="tms-modal-copy">Your request is not a confirmed booking. The provider will review availability and respond.</p>
             <form className="tms-form-grid" onSubmit={submitBooking}>
               <label>Preferred date<input min={new Date().toISOString().slice(0, 10)} onChange={(event) => setBookingForm({ ...bookingForm, tourDate: event.target.value })} required type="date" value={bookingForm.tourDate} /></label>
@@ -384,7 +384,7 @@ export default function TouristDashboard({ user }) {
       {reviewBooking && (
         <div className="tms-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setReviewBooking(null); }}>
           <section aria-labelledby="review-title" aria-modal="true" className="tms-modal tms-small-modal" role="dialog">
-            <div className="tms-modal-header"><div><span className="tms-eyebrow">SHARE YOUR EXPERIENCE</span><h2 id="review-title">Review your tour</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setReviewBooking(null)} type="button"><X size={18} /></button></div>
+            <div className="tms-modal-header"><div><h2 id="review-title">Review your tour</h2></div><button aria-label="Close" className="tms-icon-button" onClick={() => setReviewBooking(null)} type="button"><X size={18} /></button></div>
             <form className="tms-form-grid" onSubmit={saveReview}>
               <label className="tms-form-wide">Your rating<select onChange={(event) => setReviewForm({ ...reviewForm, rating: event.target.value })} value={reviewForm.rating}><option value="5">5 — Excellent</option><option value="4">4 — Very good</option><option value="3">3 — Good</option><option value="2">2 — Fair</option><option value="1">1 — Poor</option></select></label>
               <label className="tms-form-wide">Your review<textarea maxLength={1500} onChange={(event) => setReviewForm({ ...reviewForm, comment: event.target.value })} rows={4} value={reviewForm.comment} /></label>

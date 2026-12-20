@@ -68,7 +68,7 @@ export async function POST(request) {
     const pool = await connectToPostgres();
     const { rows } = await pool.query(
       `INSERT INTO announcements (id, title, body, audience, status, published_at, created_by)
-       VALUES ($1, $2, $3, $4, $5, CASE WHEN $5 = 'published' THEN NOW() ELSE NULL END, $6)
+       VALUES ($1, $2, $3, $4, $5::varchar, CASE WHEN $5::varchar = 'published' THEN NOW() ELSE NULL END, $6)
        RETURNING id, title, body, audience, status, published_at, created_at`,
       [randomUUID(), data.title, data.body, data.audience, data.status, user.id],
     );

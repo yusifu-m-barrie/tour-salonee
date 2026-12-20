@@ -28,7 +28,7 @@ export default function PropertyReservationForm({ stay, initialCheckIn = "", ini
     url.searchParams.set("checkOut", checkOut);
     url.searchParams.set("guests", guests);
     url.searchParams.set("rooms", rooms);
-    window.location.assign(`/account?mode=login&redirect=${encodeURIComponent(`${url.pathname}${url.search}`)}`);
+    window.location.assign(`/login?redirect=${encodeURIComponent(`${url.pathname}${url.search}`)}`);
   }
 
   async function submit(event) {

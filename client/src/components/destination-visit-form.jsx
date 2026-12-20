@@ -13,11 +13,10 @@ export default function DestinationVisitForm({ destination, initialVisitDate = "
 
   function redirectToAccount() {
     const query = new URLSearchParams({
-      visitDestination: destination.id,
       visitDate,
       guests,
     });
-    window.location.assign(`/account?mode=login&redirect=${encodeURIComponent(`/attractions?${query.toString()}#bookable-destinations`)}`);
+    window.location.assign(`/login?redirect=${encodeURIComponent(`/places/${destination.slug}?${query.toString()}`)}`);
   }
 
   async function submit(event) {

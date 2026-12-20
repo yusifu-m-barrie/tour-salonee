@@ -16,6 +16,10 @@ export function nightsBetween(checkIn, checkOut) {
   return (Date.parse(`${checkOut}T00:00:00.000Z`) - Date.parse(`${checkIn}T00:00:00.000Z`)) / 86400000;
 }
 
+export function stayTotal(nightlyRate, nights, units) {
+  return nightlyRate * nights * units;
+}
+
 export function validateTravelReservationInput(input, today = new Date().toISOString().slice(0, 10)) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     return { error: "Provide reservation details." };

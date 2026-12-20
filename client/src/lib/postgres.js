@@ -1,6 +1,11 @@
 import pg from "pg";
 
-const { Pool } = pg;
+const { Pool, types } = pg;
+
+// Keep DATE columns as "YYYY-MM-DD" text. The driver's default is a Date object at
+// local midnight, which never compares correctly with the date strings used here.
+types.setTypeParser(types.builtins.DATE, (value) => value);
+
 const globalForPostgres = globalThis;
 
 const schemaSql = `
@@ -38,7 +43,7 @@ const schemaSql = `
     email VARCHAR(254) NOT NULL,
     token_hash CHAR(64) NOT NULL UNIQUE,
     role VARCHAR(40) NOT NULL CHECK (role IN (
-      'tourism_authority_admin', 'destination_manager', 'tour_guide',
+      'tourism_authority_admin', 'destination_manager', 'tour_operator', 'tour_guide',
       'accommodation_manager', 'transport_provider', 'customer_support'
     )),
     invited_by UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -48,6 +53,11 @@ const schemaSql = `
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
+  ALTER TABLE user_invitations DROP CONSTRAINT IF EXISTS user_invitations_role_check;
+  ALTER TABLE user_invitations ADD CONSTRAINT user_invitations_role_check CHECK (role IN (
+    'tourism_authority_admin', 'destination_manager', 'tour_operator', 'tour_guide',
+    'accommodation_manager', 'transport_provider', 'customer_support'
+  ));
   ALTER TABLE user_invitations ADD COLUMN IF NOT EXISTS accepted_user_id UUID REFERENCES users(id) ON DELETE SET NULL;
   CREATE INDEX IF NOT EXISTS user_invitations_expiry_idx ON user_invitations (expires_at);
   CREATE UNIQUE INDEX IF NOT EXISTS user_invitations_pending_email_idx
@@ -91,7 +101,7 @@ const schemaSql = `
     location VARCHAR(160) NOT NULL,
     city VARCHAR(80) NOT NULL,
     category VARCHAR(40) NOT NULL CHECK (category IN (
-      'Beach stays', 'Boutique hotels', 'Island escapes',
+      'Hotels', 'Beach stays', 'Boutique hotels', 'Island escapes',
       'Nature stays', 'Guest houses', 'Apartments'
     )),
     description VARCHAR(3000) NOT NULL,
@@ -113,6 +123,11 @@ const schemaSql = `
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
+  ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_category_check;
+  ALTER TABLE properties ADD CONSTRAINT properties_category_check CHECK (category IN (
+    'Hotels', 'Beach stays', 'Boutique hotels', 'Island escapes',
+    'Nature stays', 'Guest houses', 'Apartments'
+  ));
   ALTER TABLE properties DROP CONSTRAINT IF EXISTS properties_images_check;
   ALTER TABLE properties ADD CONSTRAINT properties_images_check CHECK (
     jsonb_typeof(images) = 'array' AND jsonb_array_length(images) BETWEEN 1 AND 50
@@ -129,6 +144,7 @@ const schemaSql = `
     name VARCHAR(120) NOT NULL,
     slug VARCHAR(120) NOT NULL UNIQUE,
     district VARCHAR(100) NOT NULL,
+    category VARCHAR(20) NOT NULL DEFAULT 'culture',
     description VARCHAR(3000) NOT NULL,
     image_url VARCHAR(2048) NOT NULL DEFAULT '',
     images JSONB NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(images) = 'array'),
@@ -140,6 +156,10 @@ const schemaSql = `
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
   ALTER TABLE destinations ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb;
+  ALTER TABLE destinations ADD COLUMN IF NOT EXISTS category VARCHAR(20) NOT NULL DEFAULT 'culture';
+  ALTER TABLE destinations DROP CONSTRAINT IF EXISTS destinations_category_check;
+  ALTER TABLE destinations ADD CONSTRAINT destinations_category_check
+    CHECK (category IN ('beach', 'island', 'nature', 'culture'));
   ALTER TABLE destinations DROP CONSTRAINT IF EXISTS destinations_images_check;
   ALTER TABLE destinations ADD CONSTRAINT destinations_images_check CHECK (
     jsonb_typeof(images) = 'array' AND jsonb_array_length(images) <= 50

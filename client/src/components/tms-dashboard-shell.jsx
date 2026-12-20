@@ -7,7 +7,7 @@ import { Compass, LogOut, MapPin } from "lucide-react";
 import { ROLE_LABELS } from "../lib/access-control";
 import { DashboardThemeToggle, useDashboardTheme } from "./dashboard-theme";
 
-export default function TmsDashboardShell({ user, title, eyebrow, active = "overview", navigation = [], children, toolbar }) {
+export default function TmsDashboardShell({ user, title, active = "overview", navigation = [], children, toolbar }) {
   const router = useRouter();
   const { theme, toggleTheme } = useDashboardTheme();
   const [signingOut, setSigningOut] = useState(false);
@@ -20,7 +20,7 @@ export default function TmsDashboardShell({ user, title, eyebrow, active = "over
       const response = await fetch("/api/auth/session", { method: "DELETE" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not sign out.");
-      router.replace("/account");
+      router.replace("/login");
       router.refresh();
     } catch (signOutError) {
       setError(signOutError.message || "Could not sign out.");
@@ -33,9 +33,8 @@ export default function TmsDashboardShell({ user, title, eyebrow, active = "over
       <aside className="tms-sidebar">
         <Link className="tms-brand" href="/">
           <span className="tms-brand-mark"><Compass size={21} /></span>
-          <span><strong>tour salone</strong><small>TOURISM MANAGEMENT</small></span>
+          <span><strong>tour salone</strong><small>Tourism management</small></span>
         </Link>
-        <span className="tms-nav-caption">WORKSPACE</span>
         <nav aria-label="Dashboard sections" className="tms-nav">
           {navigation.map((item) => {
             const Icon = item.icon;
@@ -70,7 +69,7 @@ export default function TmsDashboardShell({ user, title, eyebrow, active = "over
         </header>
         <div className="tms-content">
           <div className="tms-page-heading">
-            <div><span className="tms-eyebrow">{eyebrow}</span><h1>{title}</h1></div>
+            <div><h1>{title}</h1></div>
             <span className="tms-date-label">{new Intl.DateTimeFormat("en-SL", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</span>
           </div>
           {error && <p className="tms-inline-error" role="alert">{error}</p>}

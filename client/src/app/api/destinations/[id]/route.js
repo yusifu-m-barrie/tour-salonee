@@ -29,10 +29,10 @@ export async function PATCH(request, { params }) {
     const { rows } = await pool.query(
       `UPDATE destinations
        SET name = $2, slug = $3, district = $4, description = $5, image_url = $6,
-           images = $7::jsonb, status = $8, featured = $9, updated_at = NOW()
+           images = $7::jsonb, status = $8, featured = $9, category = $10, updated_at = NOW()
        WHERE id = $1
        RETURNING *, (SELECT COUNT(*)::int FROM trip_checkins WHERE destination_id = destinations.id) AS visits`,
-      [id, data.name, data.slug, data.district, data.description, data.imageUrl, JSON.stringify(data.images), data.status, data.featured],
+      [id, data.name, data.slug, data.district, data.description, data.imageUrl, JSON.stringify(data.images), data.status, data.featured, data.category],
     );
     if (!rows[0]) return NextResponse.json({ error: "Destination was not found." }, { status: 404 });
     await pool.query(

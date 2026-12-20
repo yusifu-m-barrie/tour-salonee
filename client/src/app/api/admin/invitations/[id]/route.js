@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { ROLE_LABELS, STAFF_INVITATION_ROLES } from "../../../../../lib/access-control";
+import { ROLE_LABELS, STAFF_MANAGEMENT_ROLES } from "../../../../../lib/access-control";
 import { getAdminFromRequest, hashToken, isSameOriginRequest } from "../../../../../lib/admin-auth";
 import { isUuid } from "../../../../../lib/tms-data";
 import { connectToPostgres, isPostgresConfigured } from "../../../../../lib/postgres";
@@ -36,7 +36,7 @@ export async function PATCH(request, { params }) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
     }
-    if (!STAFF_INVITATION_ROLES.includes(role)) {
+    if (!STAFF_MANAGEMENT_ROLES.includes(role)) {
       return NextResponse.json({ error: "Choose an eligible staff role." }, { status: 400 });
     }
 

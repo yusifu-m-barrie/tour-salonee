@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getUserFromRequest, isSameOriginRequest } from "../../../lib/admin-auth";
 import { USER_ROLES } from "../../../lib/access-control";
 import { connectToPostgres, isPostgresConfigured } from "../../../lib/postgres";
-import { nightsBetween, validateTravelReservationInput } from "../../../lib/travel-reservations";
+import { nightsBetween, stayTotal, validateTravelReservationInput } from "../../../lib/travel-reservations";
 
 export async function GET(request) {
   if (!isPostgresConfigured()) return NextResponse.json({ error: "Reservations are unavailable until PostgreSQL is configured." }, { status: 503 });
@@ -99,6 +99,10 @@ export async function POST(request) {
           await client.query("ROLLBACK");
           return NextResponse.json({ error: "This accommodation is not currently available to book." }, { status: 404 });
         }
+        if (!(Number(property.price) > 0)) {
+          await client.query("ROLLBACK");
+          return NextResponse.json({ error: "This property has no confirmed rate yet, so it cannot be reserved online." }, { status: 409 });
+        }
         if (data.units > property.inventory_units) {
           await client.query("ROLLBACK");
           return NextResponse.json({ error: `This property has up to ${property.inventory_units} room(s) or unit(s) available per reservation.` }, { status: 400 });
@@ -123,7 +127,7 @@ export async function POST(request) {
         checkIn = data.checkIn;
         checkOut = data.checkOut;
         nightlyRate = Number(property.price);
-        totalAmount = nightlyRate * data.nights;
+        totalAmount = stayTotal(nightlyRate, data.nights, data.units);
         currency = property.currency;
         reservationName = property.name;
       } else {

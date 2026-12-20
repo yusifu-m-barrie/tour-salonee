@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, Clock3, Compass, LogOut, MapPin, ShieldAlert } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock3, Compass, LogOut, ShieldAlert } from "lucide-react";
 import { PROVIDER_APPLICATION_ROLES, ROLE_LABELS, USER_ROLES } from "../lib/access-control";
 import ProviderDashboard from "./provider-dashboard";
 import TouristDashboard from "./tourist-dashboard";
@@ -29,7 +29,7 @@ export default function AccountWorkspace() {
         const result = await response.json();
         if (!response.ok) {
           if (response.status === 401) {
-            router.replace("/account");
+            router.replace("/login");
             return;
           }
           throw new Error(result.error || "Could not load your account.");
@@ -71,7 +71,7 @@ export default function AccountWorkspace() {
       const response = await fetch("/api/auth/session", { method: "DELETE" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not sign out.");
-      router.replace("/account");
+      router.replace("/login");
       router.refresh();
     } catch (signOutError) {
       setError(signOutError.message || "Could not sign out.");
@@ -93,13 +93,12 @@ export default function AccountWorkspace() {
       <header className="workspace-header">
         <Link aria-label="Tour Salone home" className="account-access-brand" href="/">
           <span className="account-access-brand-icon"><Compass size={21} /></span>
-          <span><strong>tour salone</strong><small>YOUR WORKSPACE</small></span>
+          <span><strong>tour salone</strong><small>Your workspace</small></span>
         </Link>
         <button className="workspace-signout" onClick={signOut} type="button"><LogOut size={15} /> Sign out</button>
       </header>
 
       <section className="workspace-welcome">
-        <span className="workspace-kicker"><MapPin size={14} /> SIERRA LEONE · YOUR ACCOUNT</span>
         <h1>Good to see you, {user?.name?.split(" ")[0] || "there"}.</h1>
         <p>{ROLE_LABELS[user?.role] || "Tour Salone member"} account</p>
       </section>
@@ -138,7 +137,7 @@ export default function AccountWorkspace() {
       )}
 
       <section className="workspace-card">
-        <div><span className="workspace-kicker">PLAN YOUR VISIT</span><h2>Discover somewhere new.</h2><p>Explore stays and start planning your Sierra Leone trip.</p></div>
+        <div><h2>Discover somewhere new.</h2><p>Explore stays and start planning your Sierra Leone trip.</p></div>
         <Link className="workspace-explore-button" href="/hotels">Explore places to stay <ArrowRight size={16} /></Link>
       </section>
 

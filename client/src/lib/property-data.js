@@ -1,5 +1,6 @@
 import { stays as previewStays } from "../data/stays.js";
 import { connectToPostgres, isPostgresConfigured } from "./postgres.js";
+import { nightsBetween } from "./travel-reservations.js";
 
 export function serializeProperty(property) {
   const record = property;
@@ -27,6 +28,7 @@ export function serializeProperty(property) {
     amenities: record.amenities || [],
     maxGuests: record.max_guests ?? undefined,
     inventoryUnits: Number(record.inventory_units || 1),
+    availableUnits: record.reserved_units === undefined ? undefined : Number(record.inventory_units || 1) - Number(record.reserved_units),
     checkInFrom: record.check_in_from || "",
     checkOutBy: record.check_out_by || "",
     cancellationPolicy: record.cancellation_policy || "",
@@ -37,14 +39,22 @@ export function serializeProperty(property) {
   };
 }
 
-export async function getPublicStays() {
+/** With valid dates, each stay also says how many of its rooms are still free. */
+export async function getPublicStays({ checkIn = "", checkOut = "" } = {}) {
   if (!isPostgresConfigured()) return previewStays;
 
   const pool = await connectToPostgres();
-  const { rows } = await pool.query(
-    "SELECT * FROM properties WHERE status = $1 ORDER BY featured DESC, name ASC",
-    ["published"],
-  );
+  const { rows } = nightsBetween(checkIn, checkOut) > 0
+    ? await pool.query(
+      `SELECT properties.*, (
+         SELECT COALESCE(SUM(units), 0)::int FROM travel_reservations
+         WHERE property_id = properties.id AND status = 'confirmed'
+           AND check_in < $2::date AND check_out > $1::date
+       ) AS reserved_units
+       FROM properties WHERE status = 'published' ORDER BY featured DESC, name ASC`,
+      [checkIn, checkOut],
+    )
+    : await pool.query("SELECT * FROM properties WHERE status = 'published' ORDER BY featured DESC, name ASC");
   return rows.map(serializeProperty);
 }
 
@@ -74,7 +84,7 @@ export function validatePropertyInput(input) {
   const location = typeof input.location === "string" ? input.location.trim() : "";
   const city = typeof input.city === "string" ? input.city.trim() : "";
   const description = typeof input.description === "string" ? input.description.trim() : "";
-  const categories = ["Beach stays", "Boutique hotels", "Island escapes", "Nature stays", "Guest houses", "Apartments"];
+  const categories = ["Hotels", "Beach stays", "Boutique hotels", "Island escapes", "Nature stays", "Guest houses", "Apartments"];
 
   if (name.length < 2 || name.length > 100) return { error: "Property name must be 2–100 characters." };
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 90) {
@@ -208,7 +218,7 @@ function isAllowedImageUrl(value) {
   try {
     const url = new URL(value, "http://tour-salone.local");
     if (url.origin === "http://tour-salone.local") {
-      return /^\/api\/property-photos\/[0-9a-f-]{36}\.(?:jpg|png|webp|gif)$/i.test(url.pathname)
+      return /^\/(?:api\/property-photos\/[0-9a-f-]{36}\.(?:jpg|png|webp|gif)|places\/[a-z0-9-]+\.webp)$/i.test(url.pathname)
         && !url.search
         && !url.hash;
     }

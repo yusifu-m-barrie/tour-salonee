@@ -1,10 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, Building2, Compass, House, Leaf, ShieldCheck, Sparkles, Waves } from "lucide-react";
+import { ArrowUpRight, BedDouble, Compass, Leaf, ShieldCheck, TreePalm, Waves } from "lucide-react";
 import BookingSearch from "../components/booking-search";
 import StayCard from "../components/stay-card";
 import Newsletter from "../components/newsletter";
-import { destinations } from "../data/stays";
+import { PLACE_CATEGORIES } from "../data/places";
+import { getPublishedDestinations } from "../lib/destination-data";
 import { getPublicStays, propertyDatabaseIsConfigured } from "../lib/property-data";
 
 export const dynamic = "force-dynamic";
@@ -27,35 +28,20 @@ const reasons = [
   },
 ];
 
-const propertyTypes = [
-  {
-    name: "Hotels",
-    category: "Boutique hotels",
-    image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=85",
-    icon: <Building2 size={17} />,
-  },
-  {
-    name: "Beach stays",
-    category: "Beach stays",
-    image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=900&q=85",
-    icon: <Waves size={17} />,
-  },
-  {
-    name: "Island escapes",
-    category: "Island escapes",
-    image: "https://images.unsplash.com/photo-1540541338287-41700207dee6?auto=format&fit=crop&w=900&q=85",
-    icon: <Compass size={17} />,
-  },
-  {
-    name: "Nature stays",
-    category: "Nature stays",
-    image: "https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?auto=format&fit=crop&w=900&q=85",
-    icon: <House size={17} />,
-  },
+const browse = [
+  { name: "Beaches", href: "/beaches", image: "/places/tokeh-beach-2.webp", icon: <Waves size={17} /> },
+  { name: "Hotels", href: "/hotels", image: "/places/atlantic-lumley-hotel.webp", icon: <BedDouble size={17} /> },
+  { name: "Islands", href: "/islands", image: "/places/sherbro-island-2.webp", icon: <TreePalm size={17} /> },
+  { name: "Nature and wildlife", href: "/attractions?type=nature", image: "/places/mount-bintumani-1.webp", icon: <Leaf size={17} /> },
 ];
 
 export default async function HomePage() {
-  const stays = await getPublicStays();
+  const [stays, places] = await Promise.all([getPublicStays(), getPublishedDestinations()]);
+  const withPhotos = places.filter((place) => place.images.length);
+  const highlights = ["river-number-two-beach", "bunce-island", "tacugama-chimpanzee-sanctuary"]
+    .map((slug) => withPhotos.find((place) => place.slug === slug))
+    .filter(Boolean);
+  const destinations = highlights.length === 3 ? highlights : withPhotos.slice(0, 3);
   const featuredStays = stays.filter((stay) => stay.featured).slice(0, 3);
   const visibleStays = featuredStays.length ? featuredStays : stays.slice(0, 3);
 
@@ -64,43 +50,25 @@ export default async function HomePage() {
       <section className="hero marketplace-hero">
         <div className="hero-content page-width">
           <div className="hero-copy">
-            <span className="hero-kicker"><span /> WELCOME TO TOUR SALONE</span>
-            <h1>Find your next stay.</h1>
-            <p>Search local places to stay and discover more of Sierra Leone.</p>
-            <Link className="hero-link" href="/attractions">
-              Get inspired for your trip <ArrowDown size={16} />
-            </Link>
-          </div>
-          <div className="hero-aside">
-            <span>GREEN · WHITE · BLUE</span>
-            <span className="hero-aside-line" />
-            <span>SIERRA LEONE, WEST AFRICA</span>
+            <h1>Beaches, islands and places to stay.</h1>
+            <p>Search Sierra Leone by town, beach or island.</p>
           </div>
         </div>
         <div className="hero-search-wrap page-width">
           <BookingSearch />
-          <span className="sample-note">
-            <Sparkles size={13} /> Search local stays and start planning your trip
-          </span>
         </div>
-      </section>
-
-      <section className="marketplace-benefits page-width" aria-label="Why explore with Tour Salone">
-        <article><span>01</span><strong>Find your kind of place</strong><p>Browse city stays, beach retreats and island escapes.</p></article>
-        <article><span>02</span><strong>Explore Sierra Leone</strong><p>Discover destinations and experiences with local context.</p></article>
-        <article><span>03</span><strong>Plan at your own pace</strong><p>Compare example listings and choose where to explore next.</p></article>
       </section>
 
       <section className="property-type-section page-width">
         <div className="market-section-heading">
-          <div><span className="eyebrow">FIND YOUR FIT</span><h2>Browse by <em>stay type.</em></h2></div>
-          <Link className="text-link" href="/hotels">See every stay <ArrowUpRight size={16} /></Link>
+          <div><h2>Where to go.</h2></div>
+          <Link className="text-link" href="/attractions">See every place <ArrowUpRight size={16} /></Link>
         </div>
         <div className="property-type-grid">
-          {propertyTypes.map((type) => (
-            <Link className="property-type-card" href={`/hotels?category=${encodeURIComponent(type.category)}`} key={type.name}>
+          {browse.map((type) => (
+            <Link className="property-type-card" href={type.href} key={type.name}>
               <span className="property-type-image" style={{ backgroundImage: `url("${type.image}")` }} />
-              <span className="property-type-label">{type.icon}<strong>{type.name}</strong><ArrowUpRight size={15} /></span>
+              <span className="property-type-label">{type.icon}<strong>{type.name}</strong></span>
             </Link>
           ))}
         </div>
@@ -110,10 +78,9 @@ export default async function HomePage() {
         <div className="page-width">
           <div className="section-heading market-section-heading">
             <div>
-              <span className="eyebrow">POPULAR PLACES TO BEGIN</span>
-              <h2>See where Salone <em>takes you.</em></h2>
+              <h2>See where Salone takes you.</h2>
             </div>
-            <Link className="text-link" href="/hotels">
+            <Link className="text-link" href="/attractions">
               Browse destinations <ArrowUpRight size={17} />
             </Link>
           </div>
@@ -121,21 +88,21 @@ export default async function HomePage() {
             {destinations.map((destination, index) => (
               <Link
                 className={`destination-card destination-card-${index + 1}`}
-                href={`/hotels?destination=${encodeURIComponent(destination.name)}`}
-                key={destination.name}
+                href={`/places/${destination.slug}`}
+                key={destination.slug}
               >
                 <Image
-                  alt={destination.imageAlt}
+                  alt={destination.images[0].alt || destination.name}
                   className="destination-image"
                   fill
                   sizes="(max-width: 700px) 90vw, (max-width: 1000px) 45vw, 33vw"
-                  src={destination.image}
+                  src={destination.images[0].url}
                   unoptimized
                 />
                 <span className="destination-shade" />
-                <span className="destination-meta">{destination.stays}</span>
+                <span className="destination-meta">{PLACE_CATEGORIES[destination.category]?.label}</span>
                 <span className="destination-content">
-                  <span>{destination.region}</span>
+                  <span>{destination.district}</span>
                   <strong>{destination.name}</strong>
                 </span>
                 <span aria-hidden="true" className="destination-arrow"><ArrowUpRight size={19} /></span>
@@ -148,18 +115,15 @@ export default async function HomePage() {
       <section className="stays-section section-pad page-width">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">HANDPICKED FOR YOUR NEXT TRIP</span>
-            <h2>Stays worth <em>discovering.</em></h2>
+            <h2>Stays worth discovering.</h2>
           </div>
           <Link className="text-link" href="/hotels">
             See all available listings <ArrowUpRight size={17} />
           </Link>
         </div>
-        <p className="inventory-note">
-        {propertyDatabaseIsConfigured
-          ? "Property profiles are managed in the Tour Salone admin dashboard. Live availability and booking can be connected next."
-          : "Illustrative stays and example rates — connect PostgreSQL and add your properties through the admin dashboard before launch."}
-        </p>
+        {!propertyDatabaseIsConfigured && (
+          <p className="inventory-note">These are example stays and rates. Connect a database to show real listings.</p>
+        )}
         <div className="stay-grid">
           {visibleStays.map((stay) => (
             <StayCard featured key={stay.id} stay={stay} />
@@ -170,14 +134,12 @@ export default async function HomePage() {
       <section className="why-section">
         <div className="page-width why-inner">
           <div className="why-heading">
-            <span className="eyebrow eyebrow-light">THE TOUR SALONE WAY</span>
-            <h2>Go beyond<br />the <em>usual.</em></h2>
+            <h2>Go beyond<br />the usual.</h2>
             <p>Good journeys are about more than the destination. They&apos;re about how a place makes you feel.</p>
           </div>
           <div className="reason-list">
-            {reasons.map((reason, index) => (
+            {reasons.map((reason) => (
               <article className="reason-item" key={reason.title}>
-                <span className="reason-number">0{index + 1}</span>
                 <span className="reason-icon">{reason.icon}</span>
                 <div>
                   <h3>{reason.title}</h3>
@@ -192,18 +154,16 @@ export default async function HomePage() {
       <section className="story-section page-width">
         <div className="story-image-wrap">
           <Image
-            alt="A traveller looking out over a blue ocean from the shore"
+            alt="A painted wooden boat on the sand at River Number Two"
             className="story-image"
             fill
             sizes="(max-width: 800px) 100vw, 55vw"
-            src="https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=1400&q=85"
+            src="/places/river-number-two-beach-3.webp"
             unoptimized
           />
-          <span className="story-caption">THE WESTERN PENINSULA · SALONE</span>
         </div>
         <div className="story-copy">
-          <span className="eyebrow">FOLLOW YOUR CURIOSITY</span>
-          <h2>Take the<br /><em>scenic route.</em></h2>
+          <h2>Take the<br />scenic route.</h2>
           <p>
             Meet the coast on its own time. Find a forest path. Stay for one
             more sunset. The best parts of Sierra Leone are waiting just
