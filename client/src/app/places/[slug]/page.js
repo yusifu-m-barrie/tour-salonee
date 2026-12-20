@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +7,7 @@ import DestinationVisitForm from "../../../components/destination-visit-form";
 import PhotoCredit from "../../../components/photo-credit";
 import PlaceCard from "../../../components/place-card";
 import { PLACE_CATEGORIES } from "../../../data/places";
+import { getViewer } from "../../../lib/admin-auth";
 import { getPublishedDestinations } from "../../../lib/destination-data";
 
 export const dynamic = "force-dynamic";
@@ -62,10 +64,11 @@ export default async function PlacePage({ params, searchParams }) {
           {place.id ? (
             <DestinationVisitForm
               destination={place}
+              viewer={await getViewer(await cookies())}
               initialGuests={Number.isInteger(guests) && guests > 0 ? Math.min(guests, 100) : 2}
               initialVisitDate={typeof query?.visitDate === "string" ? query.visitDate : ""}
             />
-          ) : <p>Visits can be reserved once the database is connected.</p>}
+          ) : <p>Visits can be booked once the database is connected.</p>}
         </aside>
       </div>
 

@@ -64,6 +64,16 @@ export function isAuthorityAccessRole(role) {
   return AUTHORITY_ACCESS_ROLES.includes(role);
 }
 
+/**
+ * Who may accept or reject a stay or visit request: administrators for any of them, an
+ * accommodation manager for the hotels they are in charge of, a destination manager for visits.
+ */
+export function canDecideReservation(user, { type, managerId }) {
+  if (isAdminAccessRole(user.role)) return true;
+  if (type === "accommodation") return user.role === USER_ROLES.accommodationManager && Boolean(managerId) && managerId === user.id;
+  return type === "destination_visit" && user.role === USER_ROLES.destinationManager;
+}
+
 export function isProviderAccessRole(role) {
   return PROVIDER_ACCESS_ROLES.includes(role);
 }

@@ -29,7 +29,10 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatPrice } from "../data/format-price";
 import { PROVIDER_APPLICATION_ROLES, ROLE_LABELS, STAFF_MANAGEMENT_ROLES, USER_ROLES } from "../lib/access-control";
+import { BED_TYPES } from "../lib/rooms";
+import { decideBooking, roomSummary } from "./booking-requests";
 import { DashboardThemeToggle, useDashboardTheme } from "./dashboard-theme";
 
 const blankProperty = {
@@ -47,6 +50,8 @@ const blankProperty = {
   amenities: [],
   maxGuests: "",
   inventoryUnits: "1",
+  roomTypes: [],
+  managerId: "",
   checkInDate: "",
   checkInTime: "",
   checkInLegacyTime: false,
@@ -58,6 +63,7 @@ const blankProperty = {
   status: "draft",
 };
 
+const blankRoom = { name: "", bed: "double", price: "", maxGuests: "2", units: "1" };
 const blankUser = { name: "", email: "", role: USER_ROLES.tourOperator, organizationName: "", phone: "", password: "" };
 
 function temporaryPassword() {
@@ -151,6 +157,10 @@ function activityLabel(action) {
     "provider.application_approved": "Provider application approved",
     "provider.application_rejected": "Provider application rejected",
     "account.password_changed": "Password changed",
+    "reservation.requested": "Booking requested",
+    "reservation.confirmed": "Booking accepted",
+    "reservation.rejected": "Booking rejected",
+    "reservation.cancelled": "Booking cancelled",
     "staff.created": "User added",
     "staff.deactivated": "Staff access removed",
     "staff.invitation_revoked": "Staff invitation revoked",
@@ -263,6 +273,35 @@ export default function AdminDashboard() {
     }
   }
 
+  async function answerBooking(booking, status) {
+    const question = `${status === "confirmed" ? "Accept" : "Reject"} booking ${booking.code} from ${booking.touristName}?`;
+    let note = "";
+    if (status === "rejected" && booking.type !== "tour") {
+      note = window.prompt(`${question} You can add a message for the traveller.`, "");
+      if (note === null) return;
+    } else if (!window.confirm(question)) return;
+    setBusy(true);
+    setNotice("");
+    let failure = "";
+    try {
+      await decideBooking(booking, status, note);
+      setNotice(`Booking ${booking.code} ${status === "confirmed" ? "accepted" : "rejected"}.`);
+      setOverview(await request("/api/dashboard/overview"));
+    } catch (decisionError) {
+      failure = decisionError.message || "Could not update this booking.";
+    }
+    await loadBookings(bookingPagination.page);
+    if (failure) setError(failure);
+    setBusy(false);
+  }
+
+  function updateRoom(index, key, value) {
+    setValues((current) => ({
+      ...current,
+      roomTypes: current.roomTypes.map((room, position) => (position === index ? { ...room, [key]: value } : room)),
+    }));
+  }
+
   useEffect(() => {
     let active = true;
     refreshData()
@@ -286,6 +325,8 @@ export default function AdminDashboard() {
       `${member.name} ${member.email} ${member.roleLabel} ${member.status} ${member.source}`.toLowerCase().includes(query)
     ));
   }, [staff, staffSearch]);
+  const hotelOfficers = staff.filter((member) => member.role === USER_ROLES.accommodationManager && member.status === "active");
+  const waitingBookings = overview?.bookingStats?.find((entry) => entry.status === "pending")?.count || 0;
   const registrations = overview?.registrations || [];
   const registrationPeak = Math.max(1, ...registrations.map((entry) => Number(entry.count)));
   const registrationPoints = registrations.map((entry, index) => ({
@@ -615,7 +656,7 @@ export default function AdminDashboard() {
         <nav aria-label="Dashboard sections" className="admin-navigation">
           <a className="admin-side-link is-active" href="#overview"><Globe2 size={17} /> Overview</a>
           <a className="admin-side-link" href="#properties"><BedDouble size={17} /> Properties</a>
-          <a className="admin-side-link" href="#booking-statistics"><CalendarDays size={17} /> Bookings</a>
+          <a className="admin-side-link" href="#booking-statistics"><CalendarDays size={17} /> Bookings{waitingBookings > 0 && <span className="tms-nav-count">{waitingBookings}</span>}</a>
           {applications.length > 0 && <a className="admin-side-link" href="#provider-applications"><Users size={17} /> Provider applications</a>}
           {admin?.isOwner && <a className="admin-side-link" href="#administrators"><Users size={17} /> Users</a>}
         </nav>
@@ -729,25 +770,26 @@ export default function AdminDashboard() {
               </div>
             </article>
             <article className="admin-panel admin-recent-bookings" id="booking-statistics">
-              <div className="admin-panel-heading"><div><h2>All platform bookings</h2><p>Tour packages, accommodation stays and destination visits, newest first.</p></div><span className="admin-booking-total">{bookingPagination.total.toLocaleString("en-SL")} total</span></div>
+              <div className="admin-panel-heading"><div><h2>All bookings</h2><p>Accept or reject hotel stays, visits and tours. Newest first.</p></div><span className="admin-booking-total">{waitingBookings} waiting for an answer</span></div>
               <form className="admin-booking-filters" onSubmit={(event) => { event.preventDefault(); loadBookings(1); }}>
                 <label className="admin-booking-search"><Search size={16} /><input aria-label="Search bookings" maxLength={100} onChange={(event) => setBookingSearch(event.target.value)} placeholder="Search code, traveller or listing" value={bookingSearch} /></label>
                 <label><span>Booking type</span><select onChange={(event) => setBookingTypeFilter(event.target.value)} value={bookingTypeFilter}><option value="all">All types</option><option value="tour">Tour packages</option><option value="accommodation">Accommodation</option><option value="destination_visit">Destination visits</option></select></label>
-                <label><span>Status</span><select onChange={(event) => setBookingStatusFilter(event.target.value)} value={bookingStatusFilter}><option value="all">All statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="completed">Completed</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option></select></label>
+                <label><span>Status</span><select onChange={(event) => setBookingStatusFilter(event.target.value)} value={bookingStatusFilter}><option value="all">All statuses</option><option value="pending">Pending</option><option value="confirmed">Accepted</option><option value="completed">Completed</option><option value="rejected">Rejected</option><option value="cancelled">Cancelled</option></select></label>
                 <button className="admin-secondary-button" disabled={bookingsLoading} type="submit"><Search size={14} />{bookingsLoading ? "Loading…" : "Apply filters"}</button>
               </form>
               <div className="admin-table-wrap">
-                <table className="admin-property-table admin-bookings-table"><thead><tr><th>Booking</th><th>Type and listing</th><th>Traveller</th><th>Date</th><th>Party</th><th>Amount / payment</th><th>Status</th></tr></thead>
+                <table className="admin-property-table admin-bookings-table"><thead><tr><th>Booking</th><th>Type and listing</th><th>Traveller</th><th>Date</th><th>Party</th><th>Amount / payment</th><th>Status</th><th>Answer</th></tr></thead>
                   <tbody>{platformBookings.map((booking) => <tr key={`${booking.type}-${booking.id}`}>
                     <td><strong>{booking.code}</strong>{booking.isTest && <small className="admin-test-booking-label">TEST · NO CHARGE</small>}</td>
-                    <td><span className="admin-booking-listing"><span className={`admin-booking-type ${booking.type}`}>{bookingTypeLabel(booking.type)}</span><strong>{booking.serviceName}</strong></span></td>
-                    <td>{booking.touristName}</td>
-                    <td>{booking.startsOn ? `${dateLabel(booking.startsOn)}${booking.endsOn ? ` – ${dateLabel(booking.endsOn)}` : ""}` : "—"}</td>
-                    <td>{booking.guests} guest{booking.guests === 1 ? "" : "s"}{booking.units ? <small>{booking.units} unit{booking.units === 1 ? "" : "s"}</small> : null}</td>
+                    <td><span className="admin-booking-listing"><span className={`admin-booking-type ${booking.type}`}>{bookingTypeLabel(booking.type)}</span><strong>{booking.serviceName}</strong>{roomSummary(booking) && <small>{roomSummary(booking)}</small>}{booking.specialRequests && <small>Request: {booking.specialRequests}</small>}</span></td>
+                    <td>{booking.touristName}<small><a href={`mailto:${booking.touristEmail}`}>{booking.touristEmail}</a></small>{booking.touristPhone && <small>{booking.touristPhone}</small>}</td>
+                    <td className="booking-dates">{booking.startsOn ? dateLabel(booking.startsOn) : "—"}{booking.endsOn && <small>to {dateLabel(booking.endsOn)}</small>}</td>
+                    <td>{booking.guests} guest{booking.guests === 1 ? "" : "s"}</td>
                     <td><strong>{new Intl.NumberFormat("en-SL", { style: "currency", currency: booking.currency || "SLE", maximumFractionDigits: 0 }).format(booking.amount)}</strong><small>{booking.isTest ? "Not charged" : booking.paymentStatus.replaceAll("_", " ")}</small></td>
-                    <td><span className={`admin-status-pill ${bookingStatusTone(booking.status)}`}>{booking.status.replaceAll("_", " ")}</span></td>
+                    <td><span className={`admin-status-pill ${bookingStatusTone(booking.status)}`}>{booking.status === "confirmed" ? "accepted" : booking.status.replaceAll("_", " ")}</span></td>
+                    <td>{booking.status === "pending" && <span className="booking-answer"><button className="admin-primary-button" disabled={busy} onClick={() => answerBooking(booking, "confirmed")} type="button">Accept</button><button className="admin-secondary-button" disabled={busy} onClick={() => answerBooking(booking, "rejected")} type="button">Reject</button></span>}</td>
                   </tr>)}
-                    {!platformBookings.length && <tr><td className="admin-empty-row" colSpan="7">{bookingsLoading ? "Loading bookings…" : "No bookings match these filters."}</td></tr>}
+                    {!platformBookings.length && <tr><td className="admin-empty-row" colSpan="8">{bookingsLoading ? "Loading bookings…" : "No bookings match these filters."}</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -801,7 +843,7 @@ export default function AdminDashboard() {
                     <tr key={property.adminId || property.id}>
                       <td><div className="admin-property-cell"><img alt="" src={property.image || "/images/stay-placeholder.jpg"} /><span><strong>{property.name}</strong><small>{property.category}</small></span></div></td>
                       <td><span className="admin-location-cell">{property.city}<small>{property.location}</small></span></td>
-                      <td><strong>{new Intl.NumberFormat("en-SL", { style: "currency", currency: property.currency || "SLE", maximumFractionDigits: 0 }).format(property.price)}</strong></td>
+                      <td><strong>{formatPrice(property.price, property.currency)}</strong><small className="admin-room-count">{property.roomTypes.length ? `${property.roomTypes.length} room type${property.roomTypes.length === 1 ? "" : "s"}` : "No room types yet"}</small></td>
                       <td><span className={`admin-status-pill ${property.status}`}>{property.status === "published" ? <Check size={12} /> : <Clock3 size={12} />}{property.status}</span></td>
                       <td className="admin-date-cell">{dateLabel(property.updatedAt || new Date())}</td>
                       <td><div className="admin-row-actions"><button aria-label={`Edit ${property.name}`} onClick={() => openEditor(property)} title="Edit property" type="button"><Pencil size={15} /></button><Link aria-label={`View ${property.name}`} href={`/hotels/${property.id}`} title="View property"><ExternalLink size={15} /></Link><button aria-label={`Delete ${property.name}`} onClick={() => removeProperty(property)} title="Delete property" type="button"><Trash2 size={15} /></button></div></td>
@@ -884,7 +926,7 @@ export default function AdminDashboard() {
                 <label>Property type<select onChange={(event) => updateField("category", event.target.value)} value={values.category}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
                 <label>Town / destination<input maxLength={80} onChange={(event) => updateField("city", event.target.value)} required value={values.city} /></label>
                 <label className="span-two">Area or address<input maxLength={160} onChange={(event) => updateField("location", event.target.value)} required value={values.location} /></label>
-                <label>Nightly price<input min="0" onChange={(event) => updateField("price", event.target.value)} required step="0.01" type="number" value={values.price} /></label>
+                {!values.roomTypes.length && <label>Nightly price<input min="0" onChange={(event) => updateField("price", event.target.value)} required step="0.01" type="number" value={values.price} /></label>}
                 <label>Currency<select onChange={(event) => updateField("currency", event.target.value)} value={values.currency}>{["SLE", "USD", "EUR", "GBP"].map((currency) => <option key={currency}>{currency}</option>)}</select></label>
                 <label>Guest score<input max="5" min="0" onChange={(event) => updateField("rating", event.target.value)} placeholder="Optional" step="0.1" type="number" value={values.rating} /></label>
                 <label>Guest reviews<input max="10000000" min="0" onChange={(event) => updateField("reviews", event.target.value)} type="number" value={values.reviews} /></label>
@@ -908,8 +950,25 @@ export default function AdminDashboard() {
                     </div>
                   </details>
                 </div>
+                <div className="span-two room-editor">
+                  <span className="admin-field-label">Room types <small>Travellers choose one of these when they book</small></span>
+                  {values.roomTypes.map((room, index) => (
+                    <div className="room-editor-row" key={room.id || index}>
+                      <label>Room name<input maxLength={60} minLength={2} onChange={(event) => updateRoom(index, "name", event.target.value)} placeholder="Standard double" required value={room.name} /></label>
+                      <label>Bed<select onChange={(event) => updateRoom(index, "bed", event.target.value)} value={room.bed}>{Object.entries(BED_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+                      <label>Price a night<input min="0.01" onChange={(event) => updateRoom(index, "price", event.target.value)} required step="0.01" type="number" value={room.price} /></label>
+                      <label>Sleeps<input max="20" min="1" onChange={(event) => updateRoom(index, "maxGuests", event.target.value)} required type="number" value={room.maxGuests} /></label>
+                      <label>Number of rooms<input max="100" min="1" onChange={(event) => updateRoom(index, "units", event.target.value)} required type="number" value={room.units} /></label>
+                      <button aria-label={`Remove ${room.name || "this room type"}`} className="admin-icon-button" onClick={() => setValues((current) => ({ ...current, roomTypes: current.roomTypes.filter((_, position) => position !== index) }))} type="button"><Trash2 size={15} /></button>
+                    </div>
+                  ))}
+                  <button className="admin-secondary-button" disabled={values.roomTypes.length >= 20} onClick={() => setValues((current) => ({ ...current, roomTypes: [...current.roomTypes, { ...blankRoom }] }))} type="button"><Plus size={15} /> Add a room type</button>
+                </div>
+                <label className="span-two">Officer in charge<select onChange={(event) => updateField("managerId", event.target.value)} value={values.managerId}><option value="">Administrator only</option>{hotelOfficers.map((member) => <option key={member.id} value={member.id}>{member.name} ({member.email})</option>)}</select><small>This accommodation manager can accept or reject bookings here. Add one under Users.</small></label>
+                {!values.roomTypes.length && <>
                 <label>Maximum guests<input max="100" min="1" onChange={(event) => updateField("maxGuests", event.target.value)} placeholder="Optional" type="number" value={values.maxGuests} /></label>
-                <label>Available rooms / units<input max="100" min="1" onChange={(event) => updateField("inventoryUnits", event.target.value)} required type="number" value={values.inventoryUnits} /><small>Bookable rooms or units for overlapping dates.</small></label>
+                <label>Available rooms / units<input max="100" min="1" onChange={(event) => updateField("inventoryUnits", event.target.value)} required type="number" value={values.inventoryUnits} /><small>How many can be booked for the same dates.</small></label>
+                </>}
                 <label>Check-in date<input onChange={(event) => setValues((current) => ({ ...current, checkInDate: event.target.value, checkInLegacyTime: false }))} type="date" value={values.checkInDate} /></label>
                 <label>Check-in time<input onChange={(event) => setValues((current) => ({ ...current, checkInTime: event.target.value, checkInLegacyTime: false }))} type="time" value={values.checkInTime} /></label>
                 <label>Check-out date<input onChange={(event) => setValues((current) => ({ ...current, checkOutDate: event.target.value, checkOutLegacyTime: false }))} type="date" value={values.checkOutDate} /></label>

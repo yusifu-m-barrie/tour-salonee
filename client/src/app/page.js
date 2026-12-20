@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, BedDouble, Compass, Leaf, ShieldCheck, TreePalm, Waves } from "lucide-react";
 import BookingSearch from "../components/booking-search";
+import HeroSlider from "../components/hero-slider";
 import StayCard from "../components/stay-card";
 import Newsletter from "../components/newsletter";
 import { PLACE_CATEGORIES } from "../data/places";
@@ -28,6 +29,15 @@ const reasons = [
   },
 ];
 
+const heroSlides = [
+  { slug: "tokeh-beach", image: "/places/tokeh-beach-2.webp", position: "center 70%", title: "Spend the day at Tokeh Beach", text: "Pale sand, palm trees and fishing boats on the Freetown Peninsula." },
+  { slug: "sherbro-island", image: "/places/sherbro-island-2.webp", position: "center 45%", title: "Explore the creeks of Sherbro Island", text: "Mangroves and the old timber houses of Bonthe, on Sierra Leone's largest island." },
+  { slug: "river-number-two-beach", image: "/places/river-number-two-beach-3.webp", position: "center 60%", title: "Walk the white sand at River Number Two", text: "A river comes down from the forested hills and meets the Atlantic here." },
+  { slug: "mount-bintumani", image: "/places/mount-bintumani-1.webp", position: "center 45%", title: "Climb Mount Bintumani", text: "At 1,945 metres, it is the highest mountain in Sierra Leone. Go with a local guide." },
+  { slug: "lumley-beach", image: "/places/lumley-beach-3.webp", position: "center 55%", title: "Join the crowd at Lumley Beach", text: "Freetown's liveliest beach, with bars, restaurants and hotels across the road." },
+  { slug: "tacugama-chimpanzee-sanctuary", image: "/places/tacugama-1.webp", position: "center 30%", title: "See the rescued chimpanzees at Tacugama", text: "A sanctuary in the forested hills above Freetown." },
+];
+
 const browse = [
   { name: "Beaches", href: "/beaches", image: "/places/tokeh-beach-2.webp", icon: <Waves size={17} /> },
   { name: "Hotels", href: "/hotels", image: "/places/atlantic-lumley-hotel.webp", icon: <BedDouble size={17} /> },
@@ -37,6 +47,11 @@ const browse = [
 
 export default async function HomePage() {
   const [stays, places] = await Promise.all([getPublicStays(), getPublishedDestinations()]);
+  // A place taken off the site also leaves the slider, so its link never breaks.
+  const slides = heroSlides.flatMap((slide) => {
+    const place = places.find((item) => item.slug === slide.slug);
+    return place ? [{ ...slide, name: place.name }] : [];
+  });
   const withPhotos = places.filter((place) => place.images.length);
   const highlights = ["river-number-two-beach", "bunce-island", "tacugama-chimpanzee-sanctuary"]
     .map((slug) => withPhotos.find((place) => place.slug === slug))
@@ -48,12 +63,7 @@ export default async function HomePage() {
   return (
     <>
       <section className="hero marketplace-hero">
-        <div className="hero-content page-width">
-          <div className="hero-copy">
-            <h1>Beaches, islands and places to stay.</h1>
-            <p>Search Sierra Leone by town, beach or island.</p>
-          </div>
-        </div>
+        <HeroSlider slides={slides} />
         <div className="hero-search-wrap page-width">
           <BookingSearch />
         </div>

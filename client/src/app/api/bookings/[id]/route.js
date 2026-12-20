@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getUserFromRequest, isSameOriginRequest } from "../../../../lib/admin-auth";
-import { isProviderAccessRole, USER_ROLES } from "../../../../lib/access-control";
+import { isAdminAccessRole, isProviderAccessRole, USER_ROLES } from "../../../../lib/access-control";
 import { connectToPostgres, isPostgresConfigured } from "../../../../lib/postgres";
 import { isUuid } from "../../../../lib/tms-data";
 
@@ -45,15 +45,16 @@ export async function PATCH(request, { params }) {
         && booking.provider_id === user.id
         && ["confirmed", "rejected", "cancelled"].includes(action)
         && ["pending", "confirmed"].includes(booking.status);
+      const adminAction = isAdminAccessRole(user.role) && ["confirmed", "rejected"].includes(action);
       const touristAction = user.role === USER_ROLES.tourist
         && booking.tourist_id === user.id
         && action === "cancelled"
         && booking.status === "pending";
-      if (!providerAction && !touristAction) {
+      if (!providerAction && !adminAction && !touristAction) {
         await client.query("ROLLBACK");
         return NextResponse.json({ error: "You cannot make that change to this booking." }, { status: 403 });
       }
-      if (providerAction && ["confirmed", "rejected"].includes(action) && booking.status !== "pending") {
+      if (!touristAction && ["confirmed", "rejected"].includes(action) && booking.status !== "pending") {
         await client.query("ROLLBACK");
         return NextResponse.json({ error: "Only pending requests can be confirmed or rejected." }, { status: 409 });
       }
@@ -68,7 +69,7 @@ export async function PATCH(request, { params }) {
           [id],
         );
       }
-      const recipientId = providerAction ? booking.tourist_id : booking.provider_id;
+      const recipientId = touristAction ? booking.provider_id : booking.tourist_id;
       const title = action === "confirmed" ? "Booking confirmed" : action === "rejected" ? "Booking declined" : "Booking cancelled";
       await client.query(
         `INSERT INTO notifications (id, user_id, title, body, href)

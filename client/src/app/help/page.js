@@ -9,11 +9,11 @@ export const metadata = {
 const helpTopics = [
   {
     question: "Can I book a room on Tour Salone?",
-    answer: "You can make a test reservation for any property with a nightly rate. No payment is taken. Hotels marked “Rate on request” have not confirmed their prices, so contact them directly.",
+    answer: "Yes. Anyone can look at the hotels, and you sign in with a traveller account to book. Choose your check-in date, the number of nights, the room or bed type and the number of guests. The property or the administrator then accepts or rejects your request, and the answer appears in your bookings. No payment is taken online. Hotels marked “Rate on request” have not confirmed their prices, so contact them directly.",
   },
   {
-    question: "How do I reserve a visit to a beach, island or attraction?",
-    answer: "Open the place, choose a date and the number of visitors, then sign in with your traveller account. Reserving a visit is free.",
+    question: "How do I book a visit to a beach, island or attraction?",
+    answer: "Open the place, choose a date and the number of visitors, then sign in with your traveller account. Visits are free, and the destination team accepts or rejects each request.",
   },
   {
     id: "add-your-business",

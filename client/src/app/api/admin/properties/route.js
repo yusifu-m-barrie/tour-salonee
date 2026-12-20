@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getAdminFromRequest, isSameOriginRequest } from "../../../../lib/admin-auth";
 import { connectToPostgres, isPostgresConfigured } from "../../../../lib/postgres";
-import { serializeProperty, validatePropertyInput } from "../../../../lib/property-data";
+import { serializeAdminProperty, validatePropertyInput } from "../../../../lib/property-data";
 
 export async function GET(request) {
   if (!isPostgresConfigured()) {
@@ -14,7 +14,7 @@ export async function GET(request) {
     if (!admin) return NextResponse.json({ error: "Sign in to manage properties." }, { status: 401 });
     const pool = await connectToPostgres();
     const { rows } = await pool.query("SELECT * FROM properties ORDER BY updated_at DESC");
-    return NextResponse.json({ properties: rows.map(serializeProperty) });
+    return NextResponse.json({ properties: rows.map(serializeAdminProperty) });
   } catch (error) {
     console.error("Admin property list failed:", error.name);
     return NextResponse.json({ error: "Could not load properties from the database." }, { status: 503 });
@@ -43,14 +43,21 @@ export async function POST(request) {
     if (error) return NextResponse.json({ error }, { status: 400 });
 
     const pool = await connectToPostgres();
+    if (data.managerId && !(await pool.query(
+      "SELECT 1 FROM users WHERE id = $1 AND role = 'accommodation_manager' AND status = 'active'", [data.managerId],
+    )).rowCount) {
+      return NextResponse.json({ error: "The officer in charge must be an active accommodation manager." }, { status: 400 });
+    }
     const { rows } = await pool.query(
       `INSERT INTO properties (
         id, slug, name, location, city, category, description, price, currency,
         rating, reviews, images, amenities, max_guests, inventory_units, check_in_from,
-        check_out_by, cancellation_policy, featured, status
+        check_out_by, cancellation_policy, featured, status,
+        room_types, manager_id
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
-        $13::jsonb, $14, $15, $16, $17, $18, $19, $20
+        $13::jsonb, $14, $15, $16, $17, $18, $19, $20,
+        $21::jsonb, $22
       ) RETURNING *`,
       [
         randomUUID(),
@@ -73,9 +80,11 @@ export async function POST(request) {
         data.cancellationPolicy,
         data.featured,
         data.status,
+        JSON.stringify(data.roomTypes),
+        data.managerId,
       ],
     );
-    return NextResponse.json({ property: serializeProperty(rows[0]) }, { status: 201 });
+    return NextResponse.json({ property: serializeAdminProperty(rows[0]) }, { status: 201 });
   } catch (error) {
     if (error?.code === "23505") {
       return NextResponse.json({ error: "That property URL is already in use." }, { status: 409 });

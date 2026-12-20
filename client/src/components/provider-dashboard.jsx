@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Banknote,
+  BedDouble,
   CalendarDays,
   Check,
   Clock3,
@@ -16,6 +17,8 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { USER_ROLES } from "../lib/access-control";
+import BookingRequests from "./booking-requests";
 import DashboardPhotoUpload from "./dashboard-photo-upload";
 import TmsDashboardShell from "./tms-dashboard-shell";
 
@@ -260,10 +263,12 @@ export default function ProviderDashboard({ user }) {
     }
   }
 
+  const isHotelOfficer = user.role === USER_ROLES.accommodationManager;
   const navigation = [
     { id: "overview", label: "Overview", href: "#overview", icon: Compass },
+    ...(isHotelOfficer ? [{ id: "booking-requests", label: "Room bookings", href: "#booking-requests", icon: BedDouble }] : []),
     { id: "packages", label: "Packages", href: "#packages", icon: PackageOpen },
-    { id: "bookings", label: "Bookings", href: "#bookings", icon: CalendarDays, count: overview?.metrics.pending_bookings },
+    { id: "bookings", label: isHotelOfficer ? "Tour bookings" : "Bookings", href: "#bookings", icon: CalendarDays, count: overview?.metrics.pending_bookings },
     { id: "calendar", label: "Tour calendar", href: "#calendar", icon: Clock3 },
     { id: "reviews", label: "Customer reviews", href: "#reviews", icon: MessageSquareText },
   ];
@@ -285,6 +290,12 @@ export default function ProviderDashboard({ user }) {
         <article className="tms-stat-card"><span className="tms-stat-icon amber"><Banknote size={18} /></span><span>Paid revenue</span><strong>{overview?.revenueByCurrency?.length ? overview.revenueByCurrency.map((entry) => `${entry.currency} ${entry.amount.toLocaleString("en-SL")}`).join(" · ") : "0"}</strong><small>Tracked separately by currency</small></article>
       </section>
 
+      {isHotelOfficer && <BookingRequests
+        description="Requests for the properties you are in charge of. Each one holds its room until you answer."
+        emptyText="No requests are waiting. New ones appear here once the administrator has put you in charge of a property."
+        title="Room bookings"
+      />}
+
       <section className="tms-panel tms-section-panel" id="packages">
         <div className="tms-panel-heading"><div><h2>Manage tour packages</h2><p>Create packages for published destinations and choose when they go live.</p></div><button className="tms-primary-button" onClick={() => openEditor()} type="button"><Plus size={16} /> Add package</button></div>
         <div className="tms-package-grid">
@@ -304,7 +315,7 @@ export default function ProviderDashboard({ user }) {
       </section>
 
       <section className="tms-panel tms-section-panel" id="bookings">
-        <div className="tms-panel-heading"><div><h2>Recent bookings</h2><p>Confirm requests, collect payments offline and record completed visits.</p></div><span className="tms-panel-chip">{overview?.metrics.pending_bookings ?? 0} pending</span></div>
+        <div className="tms-panel-heading"><div><h2>{isHotelOfficer ? "Recent tour bookings" : "Recent bookings"}</h2><p>Confirm requests, collect payments offline and record completed visits.</p></div><span className="tms-panel-chip">{overview?.metrics.pending_bookings ?? 0} pending</span></div>
         <div className="tms-booking-list">
           {(overview?.bookings || []).map((booking) => (
             <article className="tms-booking-row" key={booking.id}>

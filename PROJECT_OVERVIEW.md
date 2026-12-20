@@ -17,8 +17,8 @@ The product goal is a polished, responsive, locally relevant experience:
   and review platform activity.
 - Give travellers a workspace for their bookings, saved items, profile and
   notifications.
-- Let travellers reserve accommodation and destination visits in no-charge
-  test mode.
+- Let anyone browse, and let signed-in travellers request hotel rooms and
+  destination visits that an administrator or officer accepts or rejects.
 
 The visual direction uses familiar travel-booking patterns, adapted for Tour
 Salone and Sierra Leone. It is not intended to reproduce another booking
@@ -80,7 +80,8 @@ authority-scoped access.
 
 Approved providers use the workspace to manage tour packages and booking
 requests. The platform supports booking status updates, offline payment
-records, tour check-ins and visitor-origin information.
+records, tour check-ins and visitor-origin information. Accommodation managers
+also accept or reject room bookings for the properties they are in charge of.
 
 ### Travellers
 
@@ -106,9 +107,9 @@ bookings, saved items, payment history, reviews and notifications.
   environment variables.
 - Payment information is an offline ledger. The application does not collect
   card or mobile-money payments.
-- Reservations for published properties and destinations are test-mode only.
-  Stay availability is checked against configured room/unit inventory, test
-  reservations are confirmed, and no payment is collected.
+- Hotel and visit bookings start as requests. Availability is checked for each
+  room type and night, and an administrator or the officer in charge accepts or
+  rejects the request. No payment is collected online.
 
 ## Run and verify locally
 

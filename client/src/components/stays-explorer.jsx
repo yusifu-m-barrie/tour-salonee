@@ -293,11 +293,9 @@ export default function StaysExplorer({
         </aside>
 
         <section aria-label="Stay search results" className="results-main">
-          <div className="preview-notice">
-            {propertyDatabaseIsConfigured
-              ? "Reservations are in test mode and no payment is taken. Hotels marked “Rate on request” cannot be reserved online yet."
-              : "Preview listings and rates are illustrative. Connect PostgreSQL to manage verified properties; live availability and reservations require a booking service."}
-          </div>
+          {!propertyDatabaseIsConfigured && <div className="preview-notice">
+            Preview listings and rates are illustrative. Connect PostgreSQL to manage verified properties; live availability and reservations require a booking service.
+          </div>}
 
           {results.length ? (
             <div className={`stay-grid results-grid${viewMode === "list" ? " is-list-view" : ""}`}>

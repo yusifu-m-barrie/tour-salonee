@@ -14,6 +14,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { roomSummary } from "./booking-requests";
 import DashboardPhotoUpload from "./dashboard-photo-upload";
 import TmsDashboardShell from "./tms-dashboard-shell";
 
@@ -221,7 +222,7 @@ export default function TouristDashboard({ user }) {
   }
 
   async function cancelReservation(reservation) {
-    if (!window.confirm(`Cancel reservation ${reservation.code}? No payment was taken.`)) return;
+    if (!window.confirm(`Cancel booking ${reservation.code}?`)) return;
     setBusy(true);
     setError("");
     try {
@@ -230,10 +231,10 @@ export default function TouristDashboard({ user }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "cancelled" }),
       });
-      setNotice(`Reservation ${reservation.code} cancelled. No payment was taken.`);
+      setNotice(`Booking ${reservation.code} cancelled.`);
       await refresh();
     } catch (cancelError) {
-      setError(cancelError.message || "Could not cancel this reservation.");
+      setError(cancelError.message || "Could not cancel this booking.");
     } finally {
       setBusy(false);
     }
@@ -260,13 +261,13 @@ export default function TouristDashboard({ user }) {
 
       <section className="tms-stat-grid" id="overview">
         <article className="tms-stat-card"><span className="tms-stat-icon blue"><Plane size={18} /></span><span>Upcoming trips</span><strong>{upcoming.length + reservations.filter((reservation) => reservation.status === "confirmed" && (reservation.checkIn || reservation.visitDate) >= new Date().toISOString().slice(0, 10)).length}</strong><small>Confirmed adventures</small></article>
-        <article className="tms-stat-card"><span className="tms-stat-icon amber"><Clock3Icon /></span><span>Awaiting confirmation</span><strong>{bookings.filter((booking) => booking.status === "pending").length}</strong><small>Requests with providers</small></article>
+        <article className="tms-stat-card"><span className="tms-stat-icon amber"><Clock3Icon /></span><span>Awaiting confirmation</span><strong>{[...bookings, ...reservations].filter((booking) => booking.status === "pending").length}</strong><small>Requests not answered yet</small></article>
         <article className="tms-stat-card"><span className="tms-stat-icon green"><Heart size={18} /></span><span>Saved places</span><strong>{data?.favorites?.length ?? 0}</strong><small>Places and tour packages</small></article>
         <article className="tms-stat-card"><span className="tms-stat-icon amber"><Bell size={18} /></span><span>Unread updates</span><strong>{unreadCount}</strong><small>Booking and account alerts</small></article>
       </section>
 
       <section className="tms-panel tms-section-panel" id="bookings">
-        <div className="tms-panel-heading"><div><h2>My bookings</h2><p>View tour requests, stay reservations and destination visits.</p></div><span className="tms-panel-chip">{bookings.length + reservations.length} total</span></div>
+        <div className="tms-panel-heading"><div><h2>My bookings</h2><p>Your tours, hotel stays and visits, with the answer to each request.</p></div><span className="tms-panel-chip">{bookings.length + reservations.length} total</span></div>
         <div className="tms-booking-list">
           {bookings.map((booking) => (
             <article className="tms-booking-row tourist-booking-row" key={booking.id}>
@@ -284,17 +285,18 @@ export default function TouristDashboard({ user }) {
               <span className="tms-stat-icon green"><MapPin size={17} /></span>
               <div className="tms-booking-info">
                 <strong>{reservation.propertyName || reservation.destinationName} <span>· {reservation.code}</span></strong>
-                <small>{reservation.type === "accommodation" ? "Accommodation stay" : `Destination visit${reservation.destinationDistrict ? ` · ${reservation.destinationDistrict}` : ""}`}</small>
+                <small>{reservation.type === "accommodation" ? roomSummary({ ...reservation, startsOn: reservation.checkIn, endsOn: reservation.checkOut }) : `Destination visit${reservation.destinationDistrict ? ` · ${reservation.destinationDistrict}` : ""}`}</small>
                 <small>
                   {reservation.type === "accommodation"
-                    ? `${dateLabel(reservation.checkIn)} – ${dateLabel(reservation.checkOut)} · ${reservation.guests} guest(s) · ${money(reservation.totalAmount, reservation.currency)} estimate`
+                    ? `${dateLabel(reservation.checkIn)} – ${dateLabel(reservation.checkOut)} · ${reservation.guests} guest(s) · ${money(reservation.totalAmount, reservation.currency)}`
                     : `${dateLabel(reservation.visitDate)} · ${reservation.guests} visitor(s) · No charge`}
                 </small>
-                <small className="tms-test-booking-note">Test booking · No payment taken</small>
+                {reservation.status === "pending" && <small>Waiting for an answer</small>}
+                {reservation.decisionNote && <small className="booking-note">Message: {reservation.decisionNote}</small>}
               </div>
-              <span className={`tms-status ${reservation.status}`}>{reservation.status}</span>
+              <span className={`tms-status ${reservation.status}`}>{reservation.status === "confirmed" ? "accepted" : reservation.status}</span>
               <div className="tms-booking-actions">
-                {reservation.status === "confirmed" && <button className="tms-secondary-button is-danger" disabled={busy} onClick={() => cancelReservation(reservation)} type="button">Cancel reservation</button>}
+                {["pending", "confirmed"].includes(reservation.status) && (reservation.checkIn || reservation.visitDate) >= new Date().toISOString().slice(0, 10) && <button className="tms-secondary-button is-danger" disabled={busy} onClick={() => cancelReservation(reservation)} type="button">Cancel booking</button>}
               </div>
             </article>
           ))}

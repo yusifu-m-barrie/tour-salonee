@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getAdminFromRequest } from "../../../../lib/admin-auth";
+import { getUserFromRequest } from "../../../../lib/admin-auth";
+import { isAdminAccessRole, USER_ROLES } from "../../../../lib/access-control";
 import { connectToPostgres, isPostgresConfigured } from "../../../../lib/postgres";
 
 const PAGE_SIZE = 25;
@@ -8,7 +9,9 @@ const BOOKING_TYPES = new Set(["all", "tour", "accommodation", "destination_visi
 const ADMIN_BOOKINGS_CTE = `
   WITH all_bookings AS (
     SELECT bookings.id, bookings.booking_code, 'tour'::text AS booking_type,
-           users.name AS tourist_name, tour_packages.title AS service_name,
+           users.name AS tourist_name, users.email AS tourist_email, users.profile ->> 'phone' AS tourist_phone,
+           NULL::uuid AS manager_id, ''::text AS room_name, ''::text AS bed_type,
+           bookings.special_requests, tour_packages.title AS service_name,
            TO_CHAR(bookings.tour_date, 'YYYY-MM-DD') AS starts_on,
            NULL::text AS ends_on, bookings.participants::int AS guests,
            0::int AS units, bookings.total_amount, bookings.currency,
@@ -23,7 +26,9 @@ const ADMIN_BOOKINGS_CTE = `
 
     SELECT reservations.id, reservations.booking_code,
            reservations.reservation_type AS booking_type,
-           users.name AS tourist_name,
+           users.name AS tourist_name, users.email AS tourist_email, users.profile ->> 'phone' AS tourist_phone,
+           properties.manager_id, reservations.room_name, reservations.bed_type,
+           reservations.special_requests,
            COALESCE(properties.name, destinations.name) AS service_name,
            TO_CHAR(COALESCE(reservations.check_in, reservations.visit_date), 'YYYY-MM-DD') AS starts_on,
            TO_CHAR(reservations.check_out, 'YYYY-MM-DD') AS ends_on,
@@ -60,25 +65,33 @@ export async function GET(request) {
   }
 
   try {
-    const admin = await getAdminFromRequest(request);
-    if (!admin) return NextResponse.json({ error: "Sign in to view bookings." }, { status: 401 });
+    const user = await getUserFromRequest(request);
+    if (!user || user.status !== "active") return NextResponse.json({ error: "Sign in to view bookings." }, { status: 401 });
+    const isHotelOfficer = user.role === USER_ROLES.accommodationManager;
+    if (!isAdminAccessRole(user.role) && !isHotelOfficer && user.role !== USER_ROLES.destinationManager) {
+      return NextResponse.json({ error: "You cannot view these bookings." }, { status: 403 });
+    }
+    // Officers see only the bookings they decide: their own hotels, or destination visits.
+    const scope = isAdminAccessRole(user.role) ? "all" : isHotelOfficer ? "hotel" : "visits";
 
     const pool = await connectToPostgres();
-    const filters = [type, status, search ? `%${search}%` : ""];
+    const filters = [type, status, search ? `%${search}%` : "", scope, user.id];
     const where = `WHERE ($1 = 'all' OR booking_type = $1)
                      AND ($2 = 'all' OR status = $2)
-                     AND ($3 = '' OR booking_code ILIKE $3 OR tourist_name ILIKE $3 OR service_name ILIKE $3)`;
+                     AND ($3 = '' OR booking_code ILIKE $3 OR tourist_name ILIKE $3 OR service_name ILIKE $3)
+                     AND ($4 = 'all' OR ($4 = 'hotel' AND manager_id = $5::uuid) OR ($4 = 'visits' AND booking_type = 'destination_visit'))`;
     const offset = (page - 1) * PAGE_SIZE;
     const [countResult, bookingsResult] = await Promise.all([
       pool.query(`${ADMIN_BOOKINGS_CTE} SELECT COUNT(*)::int AS total FROM all_bookings ${where}`, filters),
       pool.query(
         `${ADMIN_BOOKINGS_CTE}
          SELECT id, booking_code, booking_type, tourist_name, service_name, starts_on, ends_on,
-                guests, units, total_amount, currency, status, payment_status, is_test, created_at
+                guests, units, total_amount, currency, status, payment_status, is_test, created_at,
+                tourist_email, tourist_phone, room_name, bed_type, special_requests
          FROM all_bookings
          ${where}
          ORDER BY created_at DESC, booking_code DESC
-         LIMIT $4 OFFSET $5`,
+         LIMIT $6 OFFSET $7`,
         [...filters, PAGE_SIZE, offset],
       ),
     ]);
@@ -90,6 +103,11 @@ export async function GET(request) {
         code: row.booking_code,
         type: row.booking_type,
         touristName: row.tourist_name,
+        touristEmail: row.tourist_email,
+        touristPhone: row.tourist_phone || "",
+        roomName: row.room_name,
+        bedType: row.bed_type,
+        specialRequests: row.special_requests,
         serviceName: row.service_name || "Unavailable listing",
         startsOn: row.starts_on,
         endsOn: row.ends_on,

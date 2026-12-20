@@ -48,7 +48,7 @@ export default function StayCard({ stay, featured = false, viewMode = "grid", se
           </div>
         )}
         <div className="stay-card-bottom">
-          <span className="stay-price"><strong>{formatPrice(stay.price, stay.currency)}</strong> {stay.price > 0 && <span>/ night</span>}</span>
+          <span className="stay-price">{stay.roomTypes?.length > 1 && <span>From </span>}<strong>{formatPrice(stay.price, stay.currency)}</strong> {stay.price > 0 && <span>/ night</span>}</span>
           <Link aria-label={`See details for ${stay.name}`} className="stay-arrow" href={href}>
             {isList ? <>View property <ArrowUpRight size={16} /></> : <ArrowUpRight size={18} />}
           </Link>

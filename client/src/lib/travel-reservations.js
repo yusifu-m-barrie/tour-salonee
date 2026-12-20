@@ -1,3 +1,5 @@
+import { BED_TYPES } from "./rooms.js";
+
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -48,7 +50,11 @@ export function validateTravelReservationInput(input, today = new Date().toISOSt
       return { error: "Choose valid check-in and check-out dates." };
     }
     if (nights < 1 || nights > 90) return { error: "Choose a stay of 1 to 90 nights." };
-    return { data: { type: "accommodation", propertySlug, checkIn, checkOut, guests, units, nights, specialRequests } };
+    const roomTypeId = typeof input.roomTypeId === "string" ? input.roomTypeId.toLowerCase() : "";
+    const bedType = typeof input.bedType === "string" ? input.bedType : "";
+    if (roomTypeId && !uuidPattern.test(roomTypeId)) return { error: "Choose a room type." };
+    if (!roomTypeId && !Object.hasOwn(BED_TYPES, bedType)) return { error: "Choose a room or bed type." };
+    return { data: { type: "accommodation", propertySlug, checkIn, checkOut, guests, units, nights, roomTypeId, bedType, specialRequests } };
   }
 
   if (input.type === "destination_visit") {

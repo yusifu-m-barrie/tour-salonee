@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   BellRing,
   Building2,
+  CalendarDays,
   Check,
   ClipboardCheck,
   Compass,
@@ -20,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { AUTHORITY_ACCESS_ROLES, USER_ROLES } from "../lib/access-control";
+import BookingRequests from "./booking-requests";
 import DashboardPhotoUpload from "./dashboard-photo-upload";
 import TmsDashboardShell from "./tms-dashboard-shell";
 
@@ -272,6 +274,7 @@ export default function AuthorityDashboard() {
   const canReviewApplications = user?.role === USER_ROLES.authorityAdmin || user?.role === USER_ROLES.superAdmin;
   const navigation = [
     { id: "overview", label: "Overview", href: "#overview", icon: Compass },
+    { id: "booking-requests", label: "Bookings", href: "#booking-requests", icon: CalendarDays },
     { id: "destinations", label: "Destinations", href: "#destinations", icon: Map },
     ...(canReviewApplications && applications.length ? [{ id: "approvals", label: "Business approvals", href: "#approvals", icon: ClipboardCheck, count: applications.length }] : []),
     { id: "announcements", label: "Announcements", href: "#announcements", icon: Megaphone },
@@ -294,6 +297,12 @@ export default function AuthorityDashboard() {
         <article className="tms-stat-card"><span className="tms-stat-icon green"><Globe2 size={18} /></span><span>International visits</span><strong>{overview?.metrics.international_visits ?? 0}</strong><small>Visitors from abroad</small></article>
         <article className="tms-stat-card"><span className="tms-stat-icon amber"><ClipboardCheck size={18} /></span><span>Pending registrations</span><strong>{overview?.metrics.pending_registrations ?? 0}</strong><small>Provider applications</small></article>
       </section>
+
+      <BookingRequests
+        description={canReviewApplications ? "Accept or reject hotel stays, visits and tours." : "Accept or reject requests to visit a destination."}
+        emptyText="No requests are waiting for an answer."
+        title="Booking requests"
+      />
 
       <div className="tms-two-column tms-authority-charts" id="reports">
         <section className="tms-panel tms-section-panel">

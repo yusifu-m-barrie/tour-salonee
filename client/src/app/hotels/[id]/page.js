@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +7,7 @@ import PropertyReservationForm from "../../../components/property-reservation-fo
 import PhotoCredit from "../../../components/photo-credit";
 import FavoriteButton from "../../../components/favorite-button";
 import { formatPrice } from "../../../data/format-price";
+import { getViewer } from "../../../lib/admin-auth";
 import { getPublicStayBySlug, propertyDatabaseIsConfigured } from "../../../lib/property-data";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +34,9 @@ export default async function StayDetailsPage({ params, searchParams }) {
   const query = await searchParams;
   const stay = await getPublicStayBySlug(id);
   if (!stay) notFound();
+  const viewer = propertyDatabaseIsConfigured ? await getViewer(await cookies()) : "guest";
+  const text = (key) => (typeof query?.[key] === "string" ? query[key] : "");
+  const count = (key, fallback) => (Number.isInteger(Number(text(key))) && Number(text(key)) > 0 ? Math.min(Number(text(key)), 100) : fallback);
   const photos = stay.images?.length
     ? stay.images
     : [{ url: stay.image, alt: stay.imageAlt || stay.name }];
@@ -126,30 +131,21 @@ export default async function StayDetailsPage({ params, searchParams }) {
               </dl>
             </section>
           )}
-          <div className="preview-notice detail-notice">
-            {propertyDatabaseIsConfigured
-              ? "Property content is managed in the Tour Salone admin dashboard. Test reservations use the listed nightly rate and never collect payment."
-              : "This is an illustrative stay preview. Connect PostgreSQL and publish verified property content through the admin dashboard."}
-          </div>
+          {!propertyDatabaseIsConfigured && <div className="preview-notice detail-notice">
+            This is an illustrative stay preview. Connect PostgreSQL and publish verified property content through the admin dashboard.
+          </div>}
         </div>
-        <aside className="detail-booking-card">
+        <aside className="detail-booking-card" id="book">
           <h2>Book your stay.</h2>
-          <div className="detail-price"><strong>{formatPrice(stay.price, stay.currency)}</strong>{stay.price > 0 && <span> / night</span>}</div>
-          {stay.price > 0 ? <>
-          <p>Choose your dates and guest count to check availability and reserve this stay.</p>
+          <div className="detail-price">{stay.roomTypes?.length > 1 && <span>From </span>}<strong>{formatPrice(stay.price, stay.currency)}</strong>{stay.price > 0 && <span> / night</span>}</div>
+          {stay.price > 0 ? (
           <PropertyReservationForm
             enabled={propertyDatabaseIsConfigured && Boolean(stay.adminId)}
-            initialCheckIn={typeof query?.checkIn === "string" ? query.checkIn : ""}
-            initialCheckOut={typeof query?.checkOut === "string" ? query.checkOut : ""}
-            initialGuests={Number.isInteger(Number(query?.guests)) && Number(query?.guests) > 0 ? Math.min(Number(query.guests), 100) : 2}
-            initialRooms={Number.isInteger(Number(query?.rooms)) && Number(query?.rooms) > 0 ? Math.min(Number(query.rooms), 100) : 1}
+            initial={{ checkIn: text("checkIn"), checkOut: text("checkOut"), guests: count("guests", 2), rooms: count("rooms", 1), room: text("room"), notes: text("notes").slice(0, 500) }}
             stay={stay}
+            viewer={viewer}
           />
-          <div className="booking-assurance">
-            <span><Check size={15} /> Availability checked when booking</span>
-            <span><Check size={15} /> No payment collected in test mode</span>
-          </div>
-          </> : <p>This hotel has not confirmed its rate with Tour Salone, so it cannot be reserved here yet. Please contact the hotel directly.</p>}
+          ) : <p>This hotel has not confirmed its rate with Tour Salone, so it cannot be booked here yet. Please contact the hotel directly.</p>}
         </aside>
       </div>
 

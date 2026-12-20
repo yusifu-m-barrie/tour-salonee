@@ -57,12 +57,21 @@ with `npm run build`, then serve it with `npm start`.
    Travellers use `/workspace` to manage their profile, bookings, saved items,
    payment history, reviews and notifications.
 
-Travellers can reserve published properties or published destination visits
-after signing in or creating a traveller account. These reservations run in
-test mode: availability is checked and the booking is confirmed, but no
-payment is collected. Property reservations use the listed nightly rate as an
-estimate and reserve the configured room/unit inventory. Travellers can view
-or cancel reservations from their workspace.
+Anyone can browse hotels and places. Booking needs a traveller account: the
+form sends visitors to sign in or register and brings them back with their
+choices kept. For a hotel, the traveller chooses the check-in date, number of
+nights, room type (with its bed), number of rooms and guests. Each booking
+starts as `pending` and is then accepted or rejected:
+
+- the owner and authority administrators can answer any booking, including tours;
+- an accommodation manager answers bookings for the properties they are put in
+  charge of (the "Officer in charge" field in the property editor);
+- a destination manager answers destination visits.
+
+A pending or accepted stay holds its rooms, so a room type cannot be booked
+twice for the same night. Rejecting or cancelling frees it. Room types are
+entered in the property editor; a property with a price but no room types asks
+for a single, double or twin bed instead. No payment is collected online.
 
 The repository's `.vscode/mcp.json` configures the Neon MCP server with OAuth,
 scoped to the Neon project above and enabling branch, schema and query tools.

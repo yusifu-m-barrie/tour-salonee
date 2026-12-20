@@ -348,6 +348,25 @@ const schemaSql = `
       )
     )
   );
+  ALTER TABLE properties ADD COLUMN IF NOT EXISTS room_types JSONB NOT NULL DEFAULT '[]'::jsonb;
+  ALTER TABLE properties ADD COLUMN IF NOT EXISTS manager_id UUID REFERENCES users(id) ON DELETE SET NULL;
+  CREATE INDEX IF NOT EXISTS properties_manager_idx ON properties (manager_id);
+
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS room_type_id UUID;
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS room_name VARCHAR(60) NOT NULL DEFAULT '';
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS bed_type VARCHAR(16) NOT NULL DEFAULT '';
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS decided_by UUID REFERENCES users(id) ON DELETE SET NULL;
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS decided_at TIMESTAMPTZ;
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS decision_note VARCHAR(500) NOT NULL DEFAULT '';
+  ALTER TABLE travel_reservations DROP CONSTRAINT IF EXISTS travel_reservations_is_test_check;
+  ALTER TABLE travel_reservations ALTER COLUMN status SET DEFAULT 'pending';
+  ALTER TABLE travel_reservations DROP CONSTRAINT IF EXISTS travel_reservations_status_check;
+  ALTER TABLE travel_reservations ADD CONSTRAINT travel_reservations_status_check
+    CHECK (status IN ('pending', 'confirmed', 'rejected', 'cancelled'));
+  CREATE INDEX IF NOT EXISTS travel_reservations_held_rooms_idx
+    ON travel_reservations (property_id, check_in, check_out)
+    WHERE status IN ('pending', 'confirmed');
+
   CREATE INDEX IF NOT EXISTS travel_reservations_tourist_idx
     ON travel_reservations (tourist_id, created_at DESC);
   CREATE INDEX IF NOT EXISTS travel_reservations_property_dates_idx

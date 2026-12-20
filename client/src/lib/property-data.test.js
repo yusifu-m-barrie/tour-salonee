@@ -27,6 +27,21 @@ test("defaults accommodation inventory and rejects invalid unit counts", () => {
   assert.match(validatePropertyInput({ ...validProperty, inventoryUnits: 0 }).error, /rooms or accommodation units/i);
 });
 
+test("takes the price, capacity and room count from the room types", () => {
+  const { data } = validatePropertyInput({
+    ...validProperty,
+    price: "",
+    roomTypes: [
+      { name: "Single", bed: "single", price: 400, maxGuests: 1, units: 2 },
+      { name: "Double", bed: "double", price: 700, maxGuests: 2, units: 5 },
+    ],
+  });
+  assert.equal(data.price, 400);
+  assert.equal(data.maxGuests, 2);
+  assert.equal(data.inventoryUnits, 7);
+  assert.equal(serializeProperty({ id: "x", manager_id: "y", room_types: data.roomTypes }).managerId, undefined);
+});
+
 test("accepts up to 50 photos and rejects the 51st", () => {
   const fiftyPhotos = {
     ...validProperty,
