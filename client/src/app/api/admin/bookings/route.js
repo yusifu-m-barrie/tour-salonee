@@ -17,7 +17,7 @@ const ADMIN_BOOKINGS_CTE = `
            0::int AS units, bookings.total_amount, bookings.currency,
            bookings.status, COALESCE(booking_payments.status, 'pending') AS payment_status,
            booking_payments.method::text AS payment_method, booking_payments.reference::text AS payment_reference,
-           FALSE AS has_proof,
+           FALSE AS has_proof, ''::text AS orange_money_number, ''::text AS afrimoney_number,
            FALSE AS is_test, bookings.created_at
     FROM bookings
     INNER JOIN users ON users.id = bookings.tourist_id
@@ -38,6 +38,7 @@ const ADMIN_BOOKINGS_CTE = `
            reservations.total_amount, reservations.currency, reservations.status,
            reservations.payment_status, reservations.payment_method::text, reservations.payment_reference::text,
            EXISTS (SELECT 1 FROM payment_proofs WHERE payment_proofs.reservation_id = reservations.id) AS has_proof,
+           COALESCE(properties.orange_money_number, '')::text, COALESCE(properties.afrimoney_number, '')::text,
            reservations.is_test, reservations.created_at
     FROM travel_reservations AS reservations
     INNER JOIN users ON users.id = reservations.tourist_id
@@ -91,7 +92,7 @@ export async function GET(request) {
         `${ADMIN_BOOKINGS_CTE}
          SELECT id, booking_code, booking_type, tourist_name, service_name, starts_on, ends_on,
                 guests, units, total_amount, currency, status, payment_status,
-                payment_method, payment_reference, has_proof, is_test, created_at,
+                payment_method, payment_reference, has_proof, orange_money_number, afrimoney_number, is_test, created_at,
                 tourist_email, tourist_phone, room_name, bed_type, special_requests
          FROM all_bookings
          ${where}
@@ -125,6 +126,7 @@ export async function GET(request) {
         paymentMethod: row.payment_method || "",
         paymentReference: row.payment_reference || "",
         hasProof: row.has_proof,
+        payTo: { orange_money: row.orange_money_number, afrimoney: row.afrimoney_number },
         isTest: row.is_test,
         createdAt: row.created_at,
       })),

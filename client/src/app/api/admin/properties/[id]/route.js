@@ -41,7 +41,8 @@ export async function PATCH(request, { params }) {
         images = $12::jsonb, amenities = $13::jsonb, max_guests = $14,
         inventory_units = $15, check_in_from = $16, check_out_by = $17, cancellation_policy = $18,
         featured = $19, status = $20,
-        room_types = $21::jsonb, manager_id = $22, updated_at = NOW()
+        room_types = $21::jsonb, manager_id = $22,
+        orange_money_number = $23, afrimoney_number = $24, updated_at = NOW()
        WHERE id = $1
        RETURNING *`,
       [
@@ -67,6 +68,8 @@ export async function PATCH(request, { params }) {
         data.status,
         JSON.stringify(data.roomTypes),
         data.managerId,
+        data.orangeMoneyNumber,
+        data.afrimoneyNumber,
       ],
     );
     if (!rows[0]) return NextResponse.json({ error: "Property was not found." }, { status: 404 });

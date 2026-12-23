@@ -19,6 +19,7 @@ export async function GET(request) {
     const pool = await connectToPostgres();
     const { rows } = await pool.query(
       `SELECT reservations.*, properties.name AS property_name,
+              properties.orange_money_number, properties.afrimoney_number,
               destinations.name AS destination_name, destinations.district AS destination_district
        FROM travel_reservations AS reservations
        LEFT JOIN properties ON properties.id = reservations.property_id
@@ -49,6 +50,10 @@ export async function GET(request) {
         paymentMethod: row.payment_method,
         paymentReference: row.payment_reference,
         paymentNote: row.payment_note,
+        // Shown only when there is something to pay, once the hotel has accepted the booking.
+        payTo: row.reservation_type === "accommodation" && row.status === "confirmed" && row.payment_status === "not_charged" && !row.is_test
+          ? { orange_money: row.orange_money_number, afrimoney: row.afrimoney_number }
+          : null,
         isTest: row.is_test,
         roomName: row.room_name,
         bedType: row.bed_type,

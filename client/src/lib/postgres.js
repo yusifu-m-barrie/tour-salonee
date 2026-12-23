@@ -363,6 +363,8 @@ const schemaSql = `
   );
   ALTER TABLE properties ADD COLUMN IF NOT EXISTS room_types JSONB NOT NULL DEFAULT '[]'::jsonb;
   ALTER TABLE properties ADD COLUMN IF NOT EXISTS manager_id UUID REFERENCES users(id) ON DELETE SET NULL;
+  ALTER TABLE properties ADD COLUMN IF NOT EXISTS orange_money_number VARCHAR(20) NOT NULL DEFAULT '';
+  ALTER TABLE properties ADD COLUMN IF NOT EXISTS afrimoney_number VARCHAR(20) NOT NULL DEFAULT '';
   CREATE INDEX IF NOT EXISTS properties_manager_idx ON properties (manager_id);
 
   ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS room_type_id UUID;

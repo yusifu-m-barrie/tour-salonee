@@ -7,6 +7,12 @@ export const STAY_PAYMENT_METHODS = {
 
 export const needsTransactionId = (method) => method === "orange_money" || method === "afrimoney";
 
+/** Cleans a number to pay to: a phone number or merchant code. Returns null when it is not valid. */
+export function paymentNumber(value) {
+  const number = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  return !number || (number.length <= 20 && /^\+?\d(?: ?\d){3,}$/.test(number)) ? number : null;
+}
+
 export const MAX_PROOF_BYTES = 5 * 1024 * 1024;
 
 /**

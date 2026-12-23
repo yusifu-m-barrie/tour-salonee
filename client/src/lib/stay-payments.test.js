@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateStayPayment, validateSubmittedPayment } from "./stay-payments.js";
+import { paymentNumber, validateStayPayment, validateSubmittedPayment } from "./stay-payments.js";
 
 test("mobile money needs a transaction ID, cash does not", () => {
   assert.match(validateStayPayment({ status: "paid", method: "orange_money" }).error, /Orange Money transaction ID/);
@@ -30,4 +30,11 @@ test("a traveller can send mobile money payments only, always with an ID", () =>
 test("declining a proof needs a reason for the traveller", () => {
   assert.ok(validateStayPayment({ status: "declined", note: " " }).error);
   assert.equal(validateStayPayment({ status: "declined", note: " Wrong amount " }).data.note, "Wrong amount");
+});
+
+test("numbers to pay to are optional and hold digits only", () => {
+  assert.equal(paymentNumber(undefined), "");
+  assert.equal(paymentNumber(" 076  123 456 "), "076 123 456");
+  assert.equal(paymentNumber("+232 76 123456"), "+232 76 123456");
+  for (const wrong of ["076-123", "call me", "12", "1".repeat(21), "+", "<b>"]) assert.equal(paymentNumber(wrong), null, wrong);
 });

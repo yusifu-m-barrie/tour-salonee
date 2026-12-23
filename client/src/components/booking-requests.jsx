@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { formatPrice } from "../data/format-price";
 import { BED_TYPES } from "../lib/rooms";
 import { nightsBetween } from "../lib/travel-reservations";
+import { STAY_PAYMENT_METHODS } from "../lib/stay-payments";
 import StayPayment from "./stay-payment";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -29,6 +30,8 @@ export function roomSummary(booking) {
   const room = booking.roomName ? `${booking.roomName}${bed ? ` (${bed})` : ""}` : bed;
   return [room, plural(booking.units, "room"), plural(nightsBetween(booking.startsOn, booking.endsOn), "night")].filter(Boolean).join(", ");
 }
+
+const payToText = (payTo) => Object.entries(payTo).filter(([, number]) => number).map(([method, number]) => `${STAY_PAYMENT_METHODS[method]} ${number}`).join(" or ");
 
 /** The bookings this officer is in charge of. The server decides which ones those are. */
 export default function BookingRequests({ title, description, emptyText }) {
@@ -101,10 +104,13 @@ export default function BookingRequests({ title, description, emptyText }) {
             <p>{booking.touristName}, <a href={`mailto:${booking.touristEmail}`}>{booking.touristEmail}</a>{booking.touristPhone && <>, <a href={`tel:${booking.touristPhone}`}>{booking.touristPhone}</a></>}</p>
             {booking.specialRequests && <p>Request: {booking.specialRequests}</p>}
             <small>Reference {booking.code}</small>
+            {booking.type === "accommodation" && !booking.isTest && ["pending", "confirmed"].includes(booking.status) && booking.paymentStatus === "not_charged" && (
+              <p>{payToText(booking.payTo) ? `The traveller is told to pay to ${payToText(booking.payTo)}.` : `No number to pay to is saved for this property. ${booking.status === "pending" ? "Put it in your message, or ask" : "Ask"} the administrator to add it.`}</p>
+            )}
             <StayPayment booking={booking} onSaved={(message) => { setError(""); setNotice(message); return load(); }} />
             {booking.status === "pending" && (
               <div className="booking-decision">
-                {booking.type !== "tour" && <input aria-label={`Message to ${booking.touristName}`} maxLength={500} onChange={(event) => setNotes((current) => ({ ...current, [booking.id]: event.target.value }))} placeholder={booking.type === "accommodation" ? "Message, such as the number to pay to (optional)" : "Message to the traveller (optional)"} value={notes[booking.id] || ""} />}
+                {booking.type !== "tour" && <input aria-label={`Message to ${booking.touristName}`} maxLength={500} onChange={(event) => setNotes((current) => ({ ...current, [booking.id]: event.target.value }))} placeholder="Message to the traveller (optional)" value={notes[booking.id] || ""} />}
                 <button className="tms-secondary-button" disabled={busy} onClick={() => decide(booking, "rejected")} type="button">Reject</button>
                 <button className="tms-primary-button" disabled={busy} onClick={() => decide(booking, "confirmed")} type="button"><Check size={14} /> Accept</button>
               </div>

@@ -53,11 +53,11 @@ export async function POST(request) {
         id, slug, name, location, city, category, description, price, currency,
         rating, reviews, images, amenities, max_guests, inventory_units, check_in_from,
         check_out_by, cancellation_policy, featured, status,
-        room_types, manager_id
+        room_types, manager_id, orange_money_number, afrimoney_number
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
         $13::jsonb, $14, $15, $16, $17, $18, $19, $20,
-        $21::jsonb, $22
+        $21::jsonb, $22, $23, $24
       ) RETURNING *`,
       [
         randomUUID(),
@@ -82,6 +82,8 @@ export async function POST(request) {
         data.status,
         JSON.stringify(data.roomTypes),
         data.managerId,
+        data.orangeMoneyNumber,
+        data.afrimoneyNumber,
       ],
     );
     return NextResponse.json({ property: serializeAdminProperty(rows[0]) }, { status: 201 });

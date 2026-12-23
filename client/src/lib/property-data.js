@@ -1,6 +1,7 @@
 import { stays as previewStays } from "../data/stays.js";
 import { connectToPostgres, isPostgresConfigured } from "./postgres.js";
 import { roomsLeft, validateRoomTypes } from "./rooms.js";
+import { paymentNumber } from "./stay-payments.js";
 import { nightsBetween } from "./travel-reservations.js";
 
 export function serializeProperty(property) {
@@ -40,9 +41,14 @@ export function serializeProperty(property) {
   };
 }
 
-/** The admin's view, which also names the officer in charge. Never send this to public pages. */
+/** The admin's view, with the hotel admin and the numbers to pay to. Never send this to public pages. */
 export function serializeAdminProperty(record) {
-  return { ...serializeProperty(record), managerId: record.manager_id ? String(record.manager_id) : "" };
+  return {
+    ...serializeProperty(record),
+    managerId: record.manager_id ? String(record.manager_id) : "",
+    orangeMoneyNumber: record.orange_money_number || "",
+    afrimoneyNumber: record.afrimoney_number || "",
+  };
 }
 
 /** Stays that hold a room in the period. A waiting request holds its room until it is answered. */
@@ -121,6 +127,11 @@ export function validatePropertyInput(input) {
 
   const managerId = typeof input.managerId === "string" ? input.managerId : "";
   if (managerId && !/^[0-9a-f-]{36}$/i.test(managerId)) return { error: "Choose a valid hotel admin." };
+  const orangeMoneyNumber = paymentNumber(input.orangeMoneyNumber);
+  const afrimoneyNumber = paymentNumber(input.afrimoneyNumber);
+  if (orangeMoneyNumber === null || afrimoneyNumber === null) {
+    return { error: "Enter Orange Money and Afrimoney numbers with 4–20 digits, such as 076 123 456." };
+  }
 
   const price = fromRooms ? Math.min(...roomTypes.map((room) => room.price)) : Number(input.price);
   if (!Number.isFinite(price) || price < 0 || price > 1000000000) {
@@ -221,6 +232,8 @@ export function validatePropertyInput(input) {
       inventoryUnits,
       roomTypes,
       managerId: managerId || null,
+      orangeMoneyNumber,
+      afrimoneyNumber,
       checkInFrom,
       checkOutBy,
       cancellationPolicy,
