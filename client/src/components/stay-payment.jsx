@@ -50,7 +50,7 @@ export default function StayPayment({ booking, onSaved }) {
 
   function decline(event) {
     event.preventDefault();
-    save({ status: "declined", note }, `Payment for ${booking.code} rejected. ${booking.touristName} can send it again.`);
+    save({ status: "declined", note, reference: booking.paymentReference }, `Payment for ${booking.code} rejected. ${booking.touristName} can send it again.`);
   }
 
   const submitted = booking.paymentStatus === "submitted";
@@ -77,7 +77,7 @@ export default function StayPayment({ booking, onSaved }) {
           ) : (
             <div className="booking-decision">
               <button className="tms-secondary-button" disabled={busy} onClick={() => setDeclining(true)} type="button">Reject payment</button>
-              <button className="tms-primary-button" disabled={busy} onClick={() => save({ status: "confirmed" }, `Payment confirmed for ${booking.code}.`)} type="button"><Check size={14} /> Confirm {formatPrice(booking.amount, booking.currency)} received</button>
+              <button className="tms-primary-button" disabled={busy} onClick={() => save({ status: "confirmed", reference: booking.paymentReference }, `Payment confirmed for ${booking.code}.`)} type="button"><Check size={14} /> Confirm {formatPrice(booking.amount, booking.currency)} received</button>
             </div>
           )}
         </>

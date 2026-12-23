@@ -158,9 +158,13 @@ export async function PATCH(request, { params }) {
            WHERE id = $1`,
           [id, data.method, data.reference, user.id],
         );
+        // Any picture left from a rejected proof does not belong to this payment.
+        await client.query("DELETE FROM payment_proofs WHERE reservation_id = $1", [id]);
       } else if (data.status === "confirmed" || data.status === "declined") {
         // Allowed after a cancellation too: the money may have arrived and need refunding.
         if (stay.payment_status !== "submitted") return await refuse("There is no payment waiting to be checked.", 409);
+        // The traveller may have sent a different payment since this page was opened.
+        if (body.reference !== stay.payment_reference) return await refuse("This payment has changed. Reload the page and check it again.", 409);
         if (data.status === "confirmed") {
           await client.query(
             `UPDATE travel_reservations
