@@ -2418,7 +2418,9 @@ td.tms-table-actions { display: table-cell; }
 .payment-proof img { display: block; max-width: 180px; max-height: 180px; border: 1px solid #dfe7df; border-radius: 5px; object-fit: contain; }
 .booking-note a, .stay-payment p a { color: #167149; text-decoration: underline; }
 [data-dashboard-theme="dark"] .booking-note a, [data-dashboard-theme="dark"] .stay-payment p a { color: #8fd3ab; }
-.payment-proof-open { margin-top: 8px; }
+.payment-numbers { display: grid; justify-items: start; gap: 8px; margin-top: 8px; }
+.payment-numbers p { margin: 0; font-size: 14px; line-height: 1.6; }
+.payment-numbers p span { display: block; }
 .payment-proof-form { display: grid; gap: 10px; max-width: 420px; margin-top: 10px; }
 .payment-proof-form label { display: grid; gap: 4px; color: inherit; font-size: 13px; font-weight: 600; }
 .payment-proof-form input, .payment-proof-form select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid #dfe7df; border-radius: 5px; background: #fff; color: #33473a; font: 400 14px var(--sans); }

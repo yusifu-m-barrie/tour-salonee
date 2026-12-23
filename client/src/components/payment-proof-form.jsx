@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { Upload } from "lucide-react";
+import { formatPrice } from "../data/format-price";
 import { MAX_PROOF_BYTES, needsTransactionId, STAY_PAYMENT_METHODS } from "../lib/stay-payments";
 
 /** Where a traveller sends the transaction ID and a picture of the payment for an accepted stay. */
 export default function PaymentProofForm({ reservation, onSent }) {
+  const numbers = Object.entries(reservation.payTo || {}).filter(([, number]) => number);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,13 +33,24 @@ export default function PaymentProofForm({ reservation, onSent }) {
   }
 
   if (!open) {
-    return <button className="tms-secondary-button payment-proof-open" onClick={() => setOpen(true)} type="button"><Upload size={14} /> Send proof of payment</button>;
+    return (
+      <div className="payment-numbers">
+        {!numbers.length && <p>{reservation.propertyName} has not added a payment number yet. Follow its message if there is one, or pay cash at the hotel.</p>}
+        {numbers.length > 0 && (
+          <p>
+            Pay {reservation.propertyName} <b>{formatPrice(reservation.totalAmount, reservation.currency)}</b> to:
+            {numbers.map(([method, number]) => <span key={method}>{STAY_PAYMENT_METHODS[method]} <b>{number}</b></span>)}
+          </p>
+        )}
+        <button className="tms-secondary-button" onClick={() => setOpen(true)} type="button"><Upload size={14} /> Send proof of payment</button>
+      </div>
+    );
   }
 
   return (
     <form className="payment-proof-form" onSubmit={submit}>
       <label>How you paid
-        <select name="method">
+        <select defaultValue={numbers[0]?.[0]} name="method">
           {Object.entries(STAY_PAYMENT_METHODS).filter(([value]) => needsTransactionId(value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>

@@ -54,6 +54,8 @@ const blankProperty = {
   inventoryUnits: "1",
   roomTypes: [],
   managerId: "",
+  orangeMoneyNumber: "",
+  afrimoneyNumber: "",
   checkInDate: "",
   checkInTime: "",
   checkInLegacyTime: false,
@@ -279,7 +281,7 @@ export default function AdminDashboard() {
     const question = `${status === "confirmed" ? "Accept" : "Reject"} booking ${booking.code} from ${booking.touristName}?`;
     let note = "";
     if (booking.type === "accommodation" || (status === "rejected" && booking.type !== "tour")) {
-      note = window.prompt(`${question} You can add a message for the traveller${status === "confirmed" ? ", such as the number to pay to" : ""}.`, "");
+      note = window.prompt(`${question} You can add a message for the traveller${status === "confirmed" && !booking.payTo.orange_money && !booking.payTo.afrimoney ? ". This property has no saved number to pay to, so include it here" : ""}.`, "");
       if (note === null) return;
     } else if (!window.confirm(question)) return;
     setBusy(true);
@@ -974,6 +976,8 @@ export default function AdminDashboard() {
                   <button className="admin-secondary-button" disabled={values.roomTypes.length >= 20} onClick={() => setValues((current) => ({ ...current, roomTypes: [...current.roomTypes, { ...blankRoom }] }))} type="button"><Plus size={15} /> Add a room type</button>
                 </div>
                 <label className="span-two">Hotel admin<select onChange={(event) => updateField("managerId", event.target.value)} value={values.managerId}><option value="">Administrator only</option>{hotelOfficers.map((member) => <option key={member.id} value={member.id}>{member.name} ({member.email})</option>)}</select><small>This accommodation manager answers bookings for this property and records its payments. Add one under Users.</small></label>
+                <label>Orange Money number<input inputMode="tel" maxLength={20} onChange={(event) => updateField("orangeMoneyNumber", event.target.value)} placeholder="Optional" value={values.orangeMoneyNumber} /><small>Shown to travellers once accepted.</small></label>
+                <label>Afrimoney number<input inputMode="tel" maxLength={20} onChange={(event) => updateField("afrimoneyNumber", event.target.value)} placeholder="Optional" value={values.afrimoneyNumber} /><small>Shown to travellers once accepted.</small></label>
                 {!values.roomTypes.length && <>
                 <label>Maximum guests<input max="100" min="1" onChange={(event) => updateField("maxGuests", event.target.value)} placeholder="Optional" type="number" value={values.maxGuests} /></label>
                 <label>Available rooms / units<input max="100" min="1" onChange={(event) => updateField("inventoryUnits", event.target.value)} required type="number" value={values.inventoryUnits} /><small>How many can be booked for the same dates.</small></label>

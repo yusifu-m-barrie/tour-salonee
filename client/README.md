@@ -85,6 +85,10 @@ twice for the same night. Rejecting or cancelling frees it. Room types are
 entered in the property editor; a property with a price but no room types asks
 for a single, double or twin bed instead. No payment is collected online.
 
+The property editor has an Orange Money and an Afrimoney number for each hotel.
+Travellers see them only after their booking is accepted; they are never sent to
+public pages.
+
 Once a stay is accepted, the traveller pays the hotel by Orange Money or
 Afrimoney and sends the transaction ID with a picture of it from `/workspace`.
 The hotel admin (or the owner or an authority administrator) confirms or rejects

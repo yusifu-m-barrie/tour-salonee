@@ -40,6 +40,7 @@ test("takes the price, capacity and room count from the room types", () => {
   assert.equal(data.maxGuests, 2);
   assert.equal(data.inventoryUnits, 7);
   assert.equal(serializeProperty({ id: "x", manager_id: "y", room_types: data.roomTypes }).managerId, undefined);
+  assert.ok(!JSON.stringify(serializeProperty({ id: "x", orange_money_number: "076123456", afrimoney_number: "077123456" })).includes("123456"));
 });
 
 test("accepts up to 50 photos and rejects the 51st", () => {
