@@ -10,6 +10,7 @@ import {
   userPublicFields,
 } from "../../../../lib/admin-auth";
 import { connectToPostgres, isPostgresConfigured } from "../../../../lib/postgres";
+import { clearSignInAttempts, countSignInAttempt, signInLimitMessage } from "../../../../lib/sign-in-limit";
 
 export async function GET(request) {
   if (!isPostgresConfigured()) {
@@ -49,6 +50,13 @@ export async function POST(request) {
 
   try {
     const pool = await connectToPostgres();
+    const attempt = await countSignInAttempt(pool, request, email);
+    if (attempt.secondsLeft) {
+      return NextResponse.json(
+        { error: signInLimitMessage(attempt.secondsLeft) },
+        { status: 429, headers: { "Retry-After": String(attempt.secondsLeft) } },
+      );
+    }
     const { rows } = await pool.query(
       "SELECT id, name, email, role, status, password_hash, profile FROM users WHERE email = $1 LIMIT 1",
       [email],
@@ -57,6 +65,7 @@ export async function POST(request) {
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
       return NextResponse.json({ error: "Email or password is incorrect." }, { status: 401 });
     }
+    await clearSignInAttempts(pool, attempt);
     if (user.status === "suspended") {
       return NextResponse.json({ error: "This account is suspended. Contact Tour Salone support." }, { status: 403 });
     }

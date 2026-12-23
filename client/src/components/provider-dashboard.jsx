@@ -20,6 +20,7 @@ import {
 import { USER_ROLES } from "../lib/access-control";
 import BookingRequests from "./booking-requests";
 import DashboardPhotoUpload from "./dashboard-photo-upload";
+import NewNotifications from "./new-notifications";
 import TmsDashboardShell from "./tms-dashboard-shell";
 
 const INCLUDED_OPTIONS = [
@@ -280,6 +281,7 @@ export default function ProviderDashboard({ user }) {
     <TmsDashboardShell active="overview" navigation={navigation} title="Provider dashboard" user={user}>
       {error && <p className="tms-inline-error" role="alert">{error}</p>}
       {notice && <p className="tms-inline-success" role="status"><Check size={15} />{notice}</p>}
+      <NewNotifications />
 
       <section className="tms-stat-grid" id="overview">
         <article className="tms-stat-card"><span className="tms-stat-icon green"><PackageOpen size={18} /></span><span>Total packages</span><strong>{overview?.metrics.packages ?? 0}</strong><small>All statuses</small></article>
@@ -291,7 +293,7 @@ export default function ProviderDashboard({ user }) {
       </section>
 
       {isHotelOfficer && <BookingRequests
-        description="Requests for the properties you are in charge of. Each one holds its room until you answer."
+        description="Answer requests for the properties you are in charge of, and record payments for the ones you accepted."
         emptyText="No requests are waiting. New ones appear here once the administrator has put you in charge of a property."
         title="Room bookings"
       />}

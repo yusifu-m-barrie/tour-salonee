@@ -81,7 +81,9 @@ authority-scoped access.
 Approved providers use the workspace to manage tour packages and booking
 requests. The platform supports booking status updates, offline payment
 records, tour check-ins and visitor-origin information. Accommodation managers
-also accept or reject room bookings for the properties they are in charge of.
+also accept or reject room bookings for the properties they are in charge of, and
+confirm the proof of payment travellers send (Orange Money or Afrimoney
+transaction ID with a picture), or record cash.
 
 ### Travellers
 

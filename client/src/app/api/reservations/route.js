@@ -5,6 +5,7 @@ import { USER_ROLES } from "../../../lib/access-control";
 import { connectToPostgres, isPostgresConfigured } from "../../../lib/postgres";
 import { getHeldRooms, serializeProperty } from "../../../lib/property-data";
 import { roomsLeft } from "../../../lib/rooms";
+import { notifyReservationStaff } from "../../../lib/staff-notifications";
 import { nightsBetween, stayTotal, validateTravelReservationInput } from "../../../lib/travel-reservations";
 
 export async function GET(request) {
@@ -45,6 +46,10 @@ export async function GET(request) {
         currency: row.currency,
         status: row.status,
         paymentStatus: row.payment_status,
+        paymentMethod: row.payment_method,
+        paymentReference: row.payment_reference,
+        paymentNote: row.payment_note,
+        isTest: row.is_test,
         roomName: row.room_name,
         bedType: row.bed_type,
         decisionNote: row.decision_note,
@@ -81,6 +86,7 @@ export async function POST(request) {
     try {
       await client.query("BEGIN");
       let property = null;
+      let managerId = null;
       let destination = null;
       let checkIn = null;
       let checkOut = null;
@@ -101,6 +107,7 @@ export async function POST(request) {
           [data.propertySlug],
         );
         property = rows[0] && serializeProperty(rows[0]);
+        managerId = rows[0]?.manager_id;
         if (!property) {
           await client.query("ROLLBACK");
           return NextResponse.json({ error: "This accommodation is not currently available to book." }, { status: 404 });
@@ -186,6 +193,13 @@ export async function POST(request) {
          VALUES ($1, $2, 'Booking request sent', $3, '/workspace')`,
         [randomUUID(), user.id, `Your request ${bookingCode} for ${reservationName} is waiting for an answer.`],
       );
+      await notifyReservationStaff(client, {
+        type: data.type,
+        managerId,
+        body: data.type === "accommodation"
+          ? `${user.name} requested ${data.units} room(s) at ${reservationName} from ${checkIn} to ${checkOut} (${bookingCode}).`
+          : `${user.name} requested a visit to ${reservationName} on ${visitDate} for ${data.guests} guest(s) (${bookingCode}).`,
+      });
       await client.query(
         `INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, details)
          VALUES ($1, $2, 'reservation.requested', 'travel_reservation', $3, $4::jsonb)`,

@@ -23,6 +23,7 @@ import {
 import { AUTHORITY_ACCESS_ROLES, USER_ROLES } from "../lib/access-control";
 import BookingRequests from "./booking-requests";
 import DashboardPhotoUpload from "./dashboard-photo-upload";
+import NewNotifications from "./new-notifications";
 import TmsDashboardShell from "./tms-dashboard-shell";
 
 const DISTRICTS = [
@@ -288,6 +289,7 @@ export default function AuthorityDashboard() {
     <TmsDashboardShell active="overview" navigation={navigation} title="Tourism insights" user={user} toolbar={<button className="tms-secondary-button" onClick={exportVisits} type="button"><ArrowUpRight size={15} /> Export district report</button>}>
       {error && <p className="tms-inline-error" role="alert">{error}</p>}
       {notice && <p className="tms-inline-success" role="status"><Check size={15} />{notice}</p>}
+      <NewNotifications />
 
       <section className="tms-stat-grid" id="overview">
         <article className="tms-stat-card"><span className="tms-stat-icon green"><Map size={18} /></span><span>Tourist destinations</span><strong>{overview?.metrics.destinations ?? 0}</strong><small>Published destinations</small></article>

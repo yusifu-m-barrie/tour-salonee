@@ -11,6 +11,7 @@ import {
 } from "../../../../lib/admin-auth";
 import { isAdminAccessRole } from "../../../../lib/access-control";
 import { connectToPostgres, isPostgresConfigured } from "../../../../lib/postgres";
+import { clearSignInAttempts, countSignInAttempt, signInLimitMessage } from "../../../../lib/sign-in-limit";
 
 export async function GET(request) {
   if (!isPostgresConfigured()) {
@@ -50,6 +51,13 @@ export async function POST(request) {
 
   try {
     const pool = await connectToPostgres();
+    const attempt = await countSignInAttempt(pool, request, email);
+    if (attempt.secondsLeft) {
+      return NextResponse.json(
+        { error: signInLimitMessage(attempt.secondsLeft) },
+        { status: 429, headers: { "Retry-After": String(attempt.secondsLeft) } },
+      );
+    }
     const { rows } = await pool.query(
       "SELECT id, name, email, role, status, password_hash FROM users WHERE email = $1 LIMIT 1",
       [email],
@@ -58,6 +66,7 @@ export async function POST(request) {
     if (!admin || !(await bcrypt.compare(password, admin.password_hash))) {
       return NextResponse.json({ error: "Email or password is incorrect." }, { status: 401 });
     }
+    await clearSignInAttempts(pool, attempt);
     if (admin.status !== "active" || !isAdminAccessRole(admin.role)) {
       return NextResponse.json({ error: "This account does not have access to the administration workspace." }, { status: 403 });
     }

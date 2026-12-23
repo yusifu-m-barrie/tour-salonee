@@ -25,7 +25,11 @@ async function getAdministratorOverview(pool) {
     ),
     pool.query(
       `SELECT currency, SUM(amount)::numeric AS amount
-       FROM booking_payments WHERE status = 'paid'
+       FROM (
+         SELECT currency, amount FROM booking_payments WHERE status = 'paid'
+         UNION ALL
+         SELECT currency, total_amount FROM travel_reservations WHERE payment_status = 'paid'
+       ) AS paid
        GROUP BY currency ORDER BY currency`,
     ),
     pool.query(
@@ -228,11 +232,19 @@ async function getProviderOverview(pool, userId) {
       [userId],
     ),
     pool.query(
-      `SELECT booking_payments.currency, SUM(booking_payments.amount)::numeric AS amount
-       FROM booking_payments
-       INNER JOIN bookings ON bookings.id = booking_payments.booking_id
-       WHERE bookings.provider_id = $1 AND booking_payments.status = 'paid'
-       GROUP BY booking_payments.currency ORDER BY booking_payments.currency`,
+      `SELECT currency, SUM(amount)::numeric AS amount
+       FROM (
+         SELECT booking_payments.currency, booking_payments.amount
+         FROM booking_payments
+         INNER JOIN bookings ON bookings.id = booking_payments.booking_id
+         WHERE bookings.provider_id = $1 AND booking_payments.status = 'paid'
+         UNION ALL
+         SELECT reservations.currency, reservations.total_amount
+         FROM travel_reservations AS reservations
+         INNER JOIN properties ON properties.id = reservations.property_id
+         WHERE properties.manager_id = $1 AND reservations.payment_status = 'paid'
+       ) AS paid
+       GROUP BY currency ORDER BY currency`,
       [userId],
     ),
     pool.query(

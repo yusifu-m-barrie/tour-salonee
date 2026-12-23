@@ -38,6 +38,19 @@ const schemaSql = `
   );
   CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx ON user_sessions (expires_at);
 
+  -- email_hash also holds the hashed device and network address that attempts are counted for.
+  CREATE TABLE IF NOT EXISTS sign_in_attempts (
+    email_hash CHAR(64) PRIMARY KEY,
+    attempts INTEGER NOT NULL,
+    window_started_at TIMESTAMPTZ NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS known_devices (
+    token_hash CHAR(64) PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS known_devices_expiry_idx ON known_devices (expires_at);
+
   CREATE TABLE IF NOT EXISTS user_invitations (
     id UUID PRIMARY KEY,
     email VARCHAR(254) NOT NULL,
@@ -363,6 +376,23 @@ const schemaSql = `
   ALTER TABLE travel_reservations DROP CONSTRAINT IF EXISTS travel_reservations_status_check;
   ALTER TABLE travel_reservations ADD CONSTRAINT travel_reservations_status_check
     CHECK (status IN ('pending', 'confirmed', 'rejected', 'cancelled'));
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS payment_method VARCHAR(24) NOT NULL DEFAULT '';
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS payment_reference VARCHAR(60) NOT NULL DEFAULT '';
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS payment_recorded_by UUID REFERENCES users(id) ON DELETE SET NULL;
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
+  ALTER TABLE travel_reservations DROP CONSTRAINT IF EXISTS travel_reservations_payment_status_check;
+  ALTER TABLE travel_reservations ADD CONSTRAINT travel_reservations_payment_status_check
+    CHECK (payment_status IN ('not_charged', 'submitted', 'paid', 'refunded'));
+  ALTER TABLE travel_reservations ADD COLUMN IF NOT EXISTS payment_note VARCHAR(500) NOT NULL DEFAULT '';
+  CREATE TABLE IF NOT EXISTS payment_proofs (
+    reservation_id UUID PRIMARY KEY REFERENCES travel_reservations(id) ON DELETE CASCADE,
+    mime_type VARCHAR(20) NOT NULL,
+    image BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS travel_reservations_transaction_idx
+    ON travel_reservations (payment_method, payment_reference)
+    WHERE payment_method IN ('orange_money', 'afrimoney');
   CREATE INDEX IF NOT EXISTS travel_reservations_held_rooms_idx
     ON travel_reservations (property_id, check_in, check_out)
     WHERE status IN ('pending', 'confirmed');

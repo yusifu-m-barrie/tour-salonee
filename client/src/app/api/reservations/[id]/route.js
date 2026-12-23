@@ -5,6 +5,7 @@ import { canDecideReservation, USER_ROLES } from "../../../../lib/access-control
 import { connectToPostgres, isPostgresConfigured } from "../../../../lib/postgres";
 import { getHeldRooms, serializeProperty } from "../../../../lib/property-data";
 import { roomsLeft } from "../../../../lib/rooms";
+import { notifyReservationStaff } from "../../../../lib/staff-notifications";
 import { isUuid } from "../../../../lib/tms-data";
 
 export async function PATCH(request, { params }) {
@@ -87,6 +88,14 @@ export async function PATCH(request, { params }) {
          VALUES ($1, $2, $3, LEFT($4, 500), '/workspace')`,
         [randomUUID(), reservation.tourist_id, title, note ? `${summary} ${note}` : summary],
       );
+      if (isTraveller) {
+        await notifyReservationStaff(client, {
+          type: reservation.reservation_type,
+          managerId: property?.manager_id,
+          title: "Booking cancelled",
+          body: `${user.name} cancelled booking ${reservation.booking_code}${property ? ` at ${property.name}` : ""}.${reservation.payment_status === "paid" ? " It was already paid, so a refund may be due." : reservation.payment_status === "submitted" ? " A payment was sent and still needs checking." : ""}`,
+        });
+      }
       await client.query(
         `INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, details)
          VALUES ($1, $2, $3, 'travel_reservation', $4, $5::jsonb)`,

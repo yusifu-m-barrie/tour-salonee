@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { roomSummary } from "./booking-requests";
 import DashboardPhotoUpload from "./dashboard-photo-upload";
+import { STAY_PAYMENT_METHODS } from "../lib/stay-payments";
+import PaymentProofForm from "./payment-proof-form";
 import TmsDashboardShell from "./tms-dashboard-shell";
 
 const COUNTRIES = [
@@ -85,6 +87,7 @@ export default function TouristDashboard({ user }) {
     favorite.packageId ? `package:${favorite.packageId}` : `destination:${favorite.destinationId}`
   ))), [data]);
 
+  const stayPayments = reservations.filter((stay) => ["paid", "refunded"].includes(stay.paymentStatus));
   const unreadCount = useMemo(() => (data?.notifications || []).filter((item) => !item.read_at).length, [data]);
 
   async function toggleFavorite(type, id) {
@@ -292,7 +295,11 @@ export default function TouristDashboard({ user }) {
                     : `${dateLabel(reservation.visitDate)} · ${reservation.guests} visitor(s) · No charge`}
                 </small>
                 {reservation.status === "pending" && <small>Waiting for an answer</small>}
+                {["paid", "refunded"].includes(reservation.paymentStatus) && <small>{reservation.paymentStatus === "paid" ? "Paid" : "Refunded"}, {STAY_PAYMENT_METHODS[reservation.paymentMethod]}</small>}
                 {reservation.decisionNote && <small className="booking-note">Message: {reservation.decisionNote}</small>}
+                {reservation.paymentStatus === "submitted" && <small className="booking-note">Payment sent, waiting for the hotel to confirm it. Transaction ID {reservation.paymentReference}. <a href={`/api/reservations/${reservation.id}/payment/proof`} rel="noreferrer" target="_blank">View proof</a></small>}
+                {reservation.paymentNote && <small className="booking-note">Payment not confirmed: {reservation.paymentNote}</small>}
+                {reservation.type === "accommodation" && reservation.status === "confirmed" && reservation.paymentStatus === "not_charged" && !reservation.isTest && <PaymentProofForm onSent={(message) => { setNotice(message); return refresh(); }} reservation={reservation} />}
               </div>
               <span className={`tms-status ${reservation.status}`}>{reservation.status === "confirmed" ? "accepted" : reservation.status}</span>
               <div className="tms-booking-actions">
@@ -340,10 +347,11 @@ export default function TouristDashboard({ user }) {
 
       <div className="tms-two-column">
         <section className="tms-panel tms-section-panel" id="payments">
-          <div className="tms-panel-heading"><div><h2>Payment history</h2><p>Payments are recorded by providers; Tour Salone does not process them online.</p></div><Wallet size={18} /></div>
+          <div className="tms-panel-heading"><div><h2>Payment history</h2><p>Payments are recorded by hotels and providers; Tour Salone does not process them online.</p></div><Wallet size={18} /></div>
           <div className="tms-table-wrap"><table className="tms-table"><thead><tr><th>Booking</th><th>Method / reference</th><th>Amount</th><th>Status</th></tr></thead><tbody>
             {(data?.payments || []).map((payment) => <tr key={payment.id}><td><strong>{payment.package_title}</strong><small>{payment.booking_code}</small></td><td>{payment.method || "—"}<small>{payment.reference || "No reference"}</small></td><td>{money(payment.amount, payment.currency)}</td><td><span className={`tms-status ${payment.status}`}>{payment.status}</span></td></tr>)}
-            {!data?.payments?.length && <tr><td className="tms-table-empty" colSpan="4">No payment records yet.</td></tr>}
+            {stayPayments.map((stay) => <tr key={stay.id}><td><strong>{stay.propertyName}</strong><small>{stay.code}</small></td><td>{STAY_PAYMENT_METHODS[stay.paymentMethod]}<small>{stay.paymentReference || "No reference"}</small></td><td>{money(stay.totalAmount, stay.currency)}</td><td><span className={`tms-status ${stay.paymentStatus}`}>{stay.paymentStatus}</span></td></tr>)}
+            {!data?.payments?.length && !stayPayments.length && <tr><td className="tms-table-empty" colSpan="4">No payment records yet.</td></tr>}
           </tbody></table></div>
         </section>
         <section className="tms-panel tms-section-panel" id="notifications">

@@ -9,7 +9,7 @@ export const metadata = {
 const helpTopics = [
   {
     question: "Can I book a room on Tour Salone?",
-    answer: "Yes. Anyone can look at the hotels, and you sign in with a traveller account to book. Choose your check-in date, the number of nights, the room or bed type and the number of guests. The property or the administrator then accepts or rejects your request, and the answer appears in your bookings. No payment is taken online. Hotels marked “Rate on request” have not confirmed their prices, so contact them directly.",
+    answer: "Yes. Anyone can look at the hotels, and you sign in with a traveller account to book. Choose your check-in date, the number of nights, the room or bed type and the number of guests. The property or the administrator then accepts or rejects your request, and the answer appears in your bookings. No payment is taken online: once your booking is accepted, you pay the hotel by cash, Orange Money or Afrimoney. For Orange Money or Afrimoney, send the transaction ID and a picture of it from your bookings, and the hotel confirms it. Hotels marked “Rate on request” have not confirmed their prices, so contact them directly.",
   },
   {
     question: "How do I book a visit to a beach, island or attraction?",
