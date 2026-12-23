@@ -3,6 +3,29 @@ import { getUserFromRequest, isSameOriginRequest } from "../../../lib/admin-auth
 import { connectToPostgres, isPostgresConfigured } from "../../../lib/postgres";
 import { isUuid } from "../../../lib/tms-data";
 
+/** The signed-in person's unread notifications, newest first. */
+export async function GET(request) {
+  if (!isPostgresConfigured()) return NextResponse.json({ error: "Notifications are unavailable." }, { status: 503 });
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user || user.status !== "active") return NextResponse.json({ error: "Sign in to view notifications." }, { status: 401 });
+    const pool = await connectToPostgres();
+    const { rows } = await pool.query(
+      `SELECT id, title, body, created_at, COUNT(*) OVER ()::int AS unread
+       FROM notifications WHERE user_id = $1 AND read_at IS NULL
+       ORDER BY created_at DESC LIMIT 5`,
+      [user.id],
+    );
+    return NextResponse.json({
+      unread: rows[0]?.unread || 0,
+      notifications: rows.map((row) => ({ id: String(row.id), title: row.title, body: row.body, createdAt: row.created_at })),
+    });
+  } catch (error) {
+    console.error("Notification list failed:", error.name);
+    return NextResponse.json({ error: "Could not load notifications." }, { status: 503 });
+  }
+}
+
 export async function PATCH(request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Request origin was not accepted." }, { status: 403 });
   if (!isPostgresConfigured()) return NextResponse.json({ error: "Notifications are unavailable." }, { status: 503 });

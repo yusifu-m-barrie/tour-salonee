@@ -57,6 +57,15 @@ with `npm run build`, then serve it with `npm start`.
    Travellers use `/workspace` to manage their profile, bookings, saved items,
    payment history, reviews and notifications.
 
+After five failed sign-ins for one email address within 15 minutes, sign-in for
+that address is blocked until the 15 minutes are over. A correct password resets
+the count. A browser that has signed in to the account in the last 90 days has a
+count of its own, so other people's wrong passwords do not block it.
+
+When deployed, set `CLIENT_IP_HEADER` (see `.env.example`) to also limit each
+visitor address to 30 failed sign-ins in 15 minutes across all accounts. Without
+it, that second limit is off.
+
 Anyone can browse hotels and places. Booking needs a traveller account: the
 form sends visitors to sign in or register and brings them back with their
 choices kept. For a hotel, the traveller chooses the check-in date, number of
@@ -65,13 +74,27 @@ starts as `pending` and is then accepted or rejected:
 
 - the owner and authority administrators can answer any booking, including tours;
 - an accommodation manager answers bookings for the properties they are put in
-  charge of (the "Officer in charge" field in the property editor);
+  charge of (the "Hotel admin" field in the property editor);
 - a destination manager answers destination visits.
+
+Everyone who can answer a stay or visit request is notified when it arrives.
+Staff and providers see unread notifications at the top of their dashboard.
 
 A pending or accepted stay holds its rooms, so a room type cannot be booked
 twice for the same night. Rejecting or cancelling frees it. Room types are
 entered in the property editor; a property with a price but no room types asks
 for a single, double or twin bed instead. No payment is collected online.
+
+Once a stay is accepted, the traveller pays the hotel by Orange Money or
+Afrimoney and sends the transaction ID with a picture of it from `/workspace`.
+The hotel admin (or the owner or an authority administrator) confirms or rejects
+it under "Payments to check"; after a rejection the traveller can send it again.
+Staff can also record a payment themselves, such as cash. One transaction ID
+cannot be used for two bookings. The pictures are kept in the `payment_proofs`
+table, and only the traveller and the staff in charge can open them.
+The ID is not checked with Orange or Africell, so staff confirm the money has
+arrived first. A paid stay can be marked as refunded, and staff are told when a
+traveller cancels.
 
 The repository's `.vscode/mcp.json` configures the Neon MCP server with OAuth,
 scoped to the Neon project above and enabling branch, schema and query tools.
@@ -118,6 +141,8 @@ Run the focused checks with `npm test` and create an optimized build with
 - `src/lib/search.js` — search and filter rules for stays and places
 - `src/lib/postgres.js` — PostgreSQL pool and application schema
 - `src/lib/admin-auth.js` — shared user sessions, cookie and access helpers
+- `src/lib/sign-in-limit.js` — limit on sign-in attempts
+- `src/lib/staff-notifications.js` — who is told about new stay and visit requests
 - `src/lib/access-control.js` — account roles and invitation/application role lists
 - `src/lib/account-data.js` — registration validation and account onboarding rules
 - `src/lib/property-data.js` — property serialization, reads and validation

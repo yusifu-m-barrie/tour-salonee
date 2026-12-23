@@ -16,6 +16,8 @@ const ADMIN_BOOKINGS_CTE = `
            NULL::text AS ends_on, bookings.participants::int AS guests,
            0::int AS units, bookings.total_amount, bookings.currency,
            bookings.status, COALESCE(booking_payments.status, 'pending') AS payment_status,
+           booking_payments.method::text AS payment_method, booking_payments.reference::text AS payment_reference,
+           FALSE AS has_proof,
            FALSE AS is_test, bookings.created_at
     FROM bookings
     INNER JOIN users ON users.id = bookings.tourist_id
@@ -34,7 +36,9 @@ const ADMIN_BOOKINGS_CTE = `
            TO_CHAR(reservations.check_out, 'YYYY-MM-DD') AS ends_on,
            reservations.guests::int AS guests, reservations.units::int AS units,
            reservations.total_amount, reservations.currency, reservations.status,
-           reservations.payment_status, reservations.is_test, reservations.created_at
+           reservations.payment_status, reservations.payment_method::text, reservations.payment_reference::text,
+           EXISTS (SELECT 1 FROM payment_proofs WHERE payment_proofs.reservation_id = reservations.id) AS has_proof,
+           reservations.is_test, reservations.created_at
     FROM travel_reservations AS reservations
     INNER JOIN users ON users.id = reservations.tourist_id
     LEFT JOIN properties ON properties.id = reservations.property_id
@@ -77,7 +81,7 @@ export async function GET(request) {
     const pool = await connectToPostgres();
     const filters = [type, status, search ? `%${search}%` : "", scope, user.id];
     const where = `WHERE ($1 = 'all' OR booking_type = $1)
-                     AND ($2 = 'all' OR status = $2)
+                     AND ($2 = 'all' OR status = $2 OR ($2 = 'payment_submitted' AND payment_status = 'submitted'))
                      AND ($3 = '' OR booking_code ILIKE $3 OR tourist_name ILIKE $3 OR service_name ILIKE $3)
                      AND ($4 = 'all' OR ($4 = 'hotel' AND manager_id = $5::uuid) OR ($4 = 'visits' AND booking_type = 'destination_visit'))`;
     const offset = (page - 1) * PAGE_SIZE;
@@ -86,7 +90,8 @@ export async function GET(request) {
       pool.query(
         `${ADMIN_BOOKINGS_CTE}
          SELECT id, booking_code, booking_type, tourist_name, service_name, starts_on, ends_on,
-                guests, units, total_amount, currency, status, payment_status, is_test, created_at,
+                guests, units, total_amount, currency, status, payment_status,
+                payment_method, payment_reference, has_proof, is_test, created_at,
                 tourist_email, tourist_phone, room_name, bed_type, special_requests
          FROM all_bookings
          ${where}
@@ -117,6 +122,9 @@ export async function GET(request) {
         currency: row.currency,
         status: row.status,
         paymentStatus: row.payment_status,
+        paymentMethod: row.payment_method || "",
+        paymentReference: row.payment_reference || "",
+        hasProof: row.has_proof,
         isTest: row.is_test,
         createdAt: row.created_at,
       })),

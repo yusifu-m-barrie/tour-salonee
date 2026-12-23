@@ -120,7 +120,7 @@ export function validatePropertyInput(input) {
   const fromRooms = roomTypes.length > 0;
 
   const managerId = typeof input.managerId === "string" ? input.managerId : "";
-  if (managerId && !/^[0-9a-f-]{36}$/i.test(managerId)) return { error: "Choose a valid officer in charge." };
+  if (managerId && !/^[0-9a-f-]{36}$/i.test(managerId)) return { error: "Choose a valid hotel admin." };
 
   const price = fromRooms ? Math.min(...roomTypes.map((room) => room.price)) : Number(input.price);
   if (!Number.isFinite(price) || price < 0 || price > 1000000000) {

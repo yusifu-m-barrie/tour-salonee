@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { isAdminAccessRole, USER_ROLES } from "./access-control.js";
 import { connectToPostgres } from "./postgres.js";
+import { rememberDevice } from "./sign-in-limit.js";
 
 export const ADMIN_SESSION_COOKIE = "tour_salone_admin_session";
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -38,6 +39,7 @@ export async function createUserSession(userId, response, transactionClient) {
     path: "/",
     expires: expiresAt,
   });
+  await rememberDevice(database, userId, response);
 }
 
 export const createAdminSession = createUserSession;

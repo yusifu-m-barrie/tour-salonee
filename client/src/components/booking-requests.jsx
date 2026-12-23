@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { formatPrice } from "../data/format-price";
 import { BED_TYPES } from "../lib/rooms";
 import { nightsBetween } from "../lib/travel-reservations";
+import StayPayment from "./stay-payment";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const dateLabel = (value) => dateFormat.format(new Date(`${value}T00:00:00Z`));
@@ -59,7 +60,7 @@ export default function BookingRequests({ title, description, emptyText }) {
     setNotice("");
     try {
       await decideBooking(booking, decision, notes[booking.id]);
-      setNotice(`Booking ${booking.code} ${decision === "confirmed" ? "accepted" : "rejected"}. ${booking.touristName} can see the answer in their bookings.`);
+      setNotice(`Booking ${booking.code} ${decision === "confirmed" ? "accepted" : "rejected"}. ${booking.touristName} can see the answer in their bookings.${decision === "confirmed" && booking.type === "accommodation" ? " They can now pay and send proof, which appears under Payments to check. Record cash under Accepted." : ""}`);
     } catch (decisionError) {
       setError(decisionError.message);
     }
@@ -78,6 +79,7 @@ export default function BookingRequests({ title, description, emptyText }) {
           <span className="visually-hidden">Show bookings</span>
           <select onChange={(event) => { setStatus(event.target.value); setPage(1); }} value={status}>
             <option value="pending">Waiting for an answer</option>
+            <option value="payment_submitted">Payments to check</option>
             <option value="confirmed">Accepted</option>
             <option value="rejected">Rejected</option>
             <option value="cancelled">Cancelled</option>
@@ -99,9 +101,10 @@ export default function BookingRequests({ title, description, emptyText }) {
             <p>{booking.touristName}, <a href={`mailto:${booking.touristEmail}`}>{booking.touristEmail}</a>{booking.touristPhone && <>, <a href={`tel:${booking.touristPhone}`}>{booking.touristPhone}</a></>}</p>
             {booking.specialRequests && <p>Request: {booking.specialRequests}</p>}
             <small>Reference {booking.code}</small>
+            <StayPayment booking={booking} onSaved={(message) => { setError(""); setNotice(message); return load(); }} />
             {booking.status === "pending" && (
               <div className="booking-decision">
-                {booking.type !== "tour" && <input aria-label={`Message to ${booking.touristName}`} maxLength={500} onChange={(event) => setNotes((current) => ({ ...current, [booking.id]: event.target.value }))} placeholder="Message to the traveller (optional)" value={notes[booking.id] || ""} />}
+                {booking.type !== "tour" && <input aria-label={`Message to ${booking.touristName}`} maxLength={500} onChange={(event) => setNotes((current) => ({ ...current, [booking.id]: event.target.value }))} placeholder={booking.type === "accommodation" ? "Message, such as the number to pay to (optional)" : "Message to the traveller (optional)"} value={notes[booking.id] || ""} />}
                 <button className="tms-secondary-button" disabled={busy} onClick={() => decide(booking, "rejected")} type="button">Reject</button>
                 <button className="tms-primary-button" disabled={busy} onClick={() => decide(booking, "confirmed")} type="button"><Check size={14} /> Accept</button>
               </div>

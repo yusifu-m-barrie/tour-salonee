@@ -32,7 +32,7 @@ export async function PATCH(request, { params }) {
     if (data.managerId && !(await pool.query(
       "SELECT 1 FROM users WHERE id = $1 AND role = 'accommodation_manager' AND status = 'active'", [data.managerId],
     )).rowCount) {
-      return NextResponse.json({ error: "The officer in charge must be an active accommodation manager." }, { status: 400 });
+      return NextResponse.json({ error: "The hotel admin must be an active accommodation manager." }, { status: 400 });
     }
     const { rows } = await pool.query(
       `UPDATE properties SET
