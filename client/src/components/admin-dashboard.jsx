@@ -35,6 +35,7 @@ import { BED_TYPES } from "../lib/rooms";
 import { decideBooking, roomSummary } from "./booking-requests";
 import { DashboardThemeToggle, useDashboardTheme } from "./dashboard-theme";
 import NewNotifications from "./new-notifications";
+import PaymentNumberHistory from "./payment-number-history";
 import StayPayment from "./stay-payment";
 
 const blankProperty = {
@@ -166,6 +167,7 @@ function activityLabel(action) {
     "reservation.rejected": "Booking rejected",
     "reservation.cancelled": "Booking cancelled",
     "staff.created": "User added",
+    "property.payment_numbers_changed": "Payment number changed",
     "staff.deactivated": "Staff access removed",
     "staff.invitation_revoked": "Staff invitation revoked",
     "staff.invitation_updated": "Staff invitation updated",
@@ -978,6 +980,7 @@ export default function AdminDashboard() {
                 <label className="span-two">Hotel admin<select onChange={(event) => updateField("managerId", event.target.value)} value={values.managerId}><option value="">Administrator only</option>{hotelOfficers.map((member) => <option key={member.id} value={member.id}>{member.name} ({member.email})</option>)}</select><small>This accommodation manager answers bookings for this property and records its payments. Add one under Users.</small></label>
                 <label>Orange Money number<input inputMode="tel" maxLength={20} onChange={(event) => updateField("orangeMoneyNumber", event.target.value)} placeholder="Optional" value={values.orangeMoneyNumber} /><small>Shown to travellers once accepted.</small></label>
                 <label>Afrimoney number<input inputMode="tel" maxLength={20} onChange={(event) => updateField("afrimoneyNumber", event.target.value)} placeholder="Optional" value={values.afrimoneyNumber} /><small>Shown to travellers once accepted.</small></label>
+                {editingId && <PaymentNumberHistory propertyId={editingId} />}
                 {!values.roomTypes.length && <>
                 <label>Maximum guests<input max="100" min="1" onChange={(event) => updateField("maxGuests", event.target.value)} placeholder="Optional" type="number" value={values.maxGuests} /></label>
                 <label>Available rooms / units<input max="100" min="1" onChange={(event) => updateField("inventoryUnits", event.target.value)} required type="number" value={values.inventoryUnits} /><small>How many can be booked for the same dates.</small></label>

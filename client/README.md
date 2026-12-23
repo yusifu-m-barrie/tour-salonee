@@ -87,7 +87,8 @@ for a single, double or twin bed instead. No payment is collected online.
 
 The property editor has an Orange Money and an Afrimoney number for each hotel.
 Travellers see them only after their booking is accepted; they are never sent to
-public pages.
+public pages. Every change is recorded with who made it, shown as "Payment number
+history" in the editor, and sent to the hotel admin as a notification.
 
 Once a stay is accepted, the traveller pays the hotel by Orange Money or
 Afrimoney and sends the transaction ID with a picture of it from `/workspace`.

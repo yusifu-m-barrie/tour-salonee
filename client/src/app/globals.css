@@ -2418,6 +2418,11 @@ td.tms-table-actions { display: table-cell; }
 .payment-proof img { display: block; max-width: 180px; max-height: 180px; border: 1px solid #dfe7df; border-radius: 5px; object-fit: contain; }
 .booking-note a, .stay-payment p a { color: #167149; text-decoration: underline; }
 [data-dashboard-theme="dark"] .booking-note a, [data-dashboard-theme="dark"] .stay-payment p a { color: #8fd3ab; }
+.payment-number-history { margin: 0; color: #55625a; font-size: 13px; }
+.payment-number-history summary { cursor: pointer; font-weight: 600; }
+.payment-number-history ul { display: grid; gap: 8px; margin: 8px 0 0; padding-left: 18px; }
+.payment-number-history small { display: block; }
+[data-dashboard-theme="dark"] .payment-number-history { color: #b9c7be; }
 .payment-numbers { display: grid; justify-items: start; gap: 8px; margin-top: 8px; }
 .payment-numbers p { margin: 0; font-size: 14px; line-height: 1.6; }
 .payment-numbers p span { display: block; }
